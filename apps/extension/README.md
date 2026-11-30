@@ -46,6 +46,8 @@ To customize the build default, copy `.env.example` to `.env`, set `VITE_SERVER_
 
 The **Settings → LinkedIn Easy Apply Forms** switch defaults to on. Turning it off removes markers and the panel and cancels pending scans, unsent captures, and suggestion lookups; already-issued saves may finish. The switch is stored on the configured server; the summary expanded/collapsed Boolean remains in browser-local storage. Scanning waits for shared settings to load. Question and answer values stay in runtime memory. The summary preference survives rerenders; steps without field status have no panel.
 
+On SDUI steps without a heading, the summary appears at the top of the form content so the dialog keeps its normal width.
+
 The scanner runs in the top document, matching same-origin frames, and open shadow roots. It scans only an open dialog with controls that names Easy Apply in its attributes or first appeared within five seconds of an Easy Apply activation. Legacy and SDUI layouts share accessible-name discovery: labels, `aria-labelledby`, `aria-label`, radio legends/group labels, or LinkedIn's leading per-question text. Matching visible radio prompts retain required `*`; live character counters never become identity-bearing help text. Step title and progress identify forward, backward, and repeated steps. Scanning waits for lazy fields to settle.
 
 Supported controls are text inputs, textareas, classified numeric inputs, single-choice selects, ordinary single-choice radios, and LinkedIn's **Location (city)** typeahead. When LinkedIn puts the field key on the control itself, the scanner groups the field using an ancestor and displays its status marker outside the control. Request-local choice options map to server-owned option IDs.

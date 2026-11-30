@@ -6,6 +6,12 @@ One version covers the whole product. The extension, the dashboard, and the serv
 
 ## [Unreleased]
 
+## [2.0.4] - 2026-11-30
+
+### Fixed
+
+- Keep the Job Tracker summary inside the LinkedIn Easy Apply form on steps without a heading, preventing the summary from squeezing the form into a narrow column.
+
 ## [2.0.3] - 2026-11-20
 
 ### Fixed
