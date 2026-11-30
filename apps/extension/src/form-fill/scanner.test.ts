@@ -500,11 +500,11 @@ describe("generation-based safe form filling", () => {
 
   it("scans LinkedIn's SDUI modal and tracks its page position across steps", async () => {
     history.replaceState({}, "", "/jobs/view/123456/");
-    const step = (position: string, title: string, id: string, prompt: string) => `
+    const step = (position: string, title: string | null, id: string, prompt: string) => `
       <div data-sdui-screen="com.linkedin.sdui.flagshipnav.jobs.easyapply.EasyApply">
         <div><p>${position} pages</p></div>
         <div data-testid="lazy-column">
-          <div><p>${title}</p><div>
+          <div>${title ? `<p>${title}</p>` : ""}<div>
             <div componentkey="easyApplyFieldFocus_ea_validation_${id}">
               <label for="${id}"><div>${prompt}*</div></label>
               <div><input id="${id}" type="text" required></div>
@@ -512,7 +512,14 @@ describe("generation-based safe form filling", () => {
           </div></div>
         </div>
       </div>`;
-    document.body.innerHTML = `<dialog data-testid="dialog" open>${step("1/4", "Contact info", "_r_a_", "Preferred name")}</dialog>`;
+    document.body.innerHTML = `
+      <dialog data-testid="dialog" open style="display: flex">
+        <button data-dialog-dismiss>Dismiss</button>
+        <div>
+          <header><h2>Apply to Example</h2></header>
+          <div data-testid="dialog-content">${step("1/4", "Contact info", "_r_a_", "Preferred name")}</div>
+        </div>
+      </dialog>`;
     const requests: FormFillResolutionRequest[] = [];
     const scanner = new EasyApplyScanner(document, {
       id: ids(),
@@ -538,11 +545,20 @@ describe("generation-based safe form filling", () => {
     const title = document.querySelector("[data-testid=lazy-column] p")!;
     expect(title.nextElementSibling?.hasAttribute("data-jh-ff-panel")).toBe(true);
 
-    document.querySelector("dialog")!.innerHTML = step("2/4", "Contact info", "_r_b_", "City");
+    const content = document.querySelector("[data-testid=dialog-content]")!;
+    content.innerHTML = step("2/4", null, "_r_b_", "City");
     await Promise.resolve();
     await scanner.scan();
     expect(requests[1].fields.map((item) => item.prompt)).toEqual(["City"]);
+    expect(content.querySelector("[data-testid=lazy-column]")!.firstElementChild).toBe(
+      document.querySelector("[data-jh-ff-panel]"),
+    );
     expect(document.body.textContent).not.toContain("Complete this manually");
+
+    content.innerHTML = step("3/4", null, "_r_c_", "Availability");
+    await Promise.resolve();
+    await scanner.scan();
+    expect(requests[2].fields.map((item) => item.prompt)).toEqual(["Availability"]);
     scanner.setEnabled(false);
   });
 

@@ -1,5 +1,5 @@
 import { copy } from "./copy";
-import { stepHeading } from "./linkedin.js";
+import { SDUI_STEP_CONTENT, stepHeading } from "./linkedin.js";
 import type { FieldState, PresentedField } from "./types.js";
 
 const UI_ATTRIBUTE = "data-jh-ff-ui";
@@ -95,18 +95,18 @@ function ensureShadowMarkerStyles(root: HTMLElement): void {
   tree.prepend(style);
 }
 
-function panelAnchor(root: HTMLElement): Element {
-  return stepHeading(root) ?? root.firstElementChild ?? root;
-}
-
 function ensurePanel(root: HTMLElement): ShadowRoot {
   let host = root.querySelector<HTMLElement>(`[${PANEL_ATTRIBUTE}]`);
   if (!host) {
     host = root.ownerDocument.createElement("div");
     host.setAttribute(UI_ATTRIBUTE, "");
     host.setAttribute(PANEL_ATTRIBUTE, "");
-    const anchor = panelAnchor(root);
-    anchor.insertAdjacentElement("afterend", host);
+    const heading = stepHeading(root);
+    const stepContent = root.querySelector(SDUI_STEP_CONTENT);
+    // A direct child of the SDUI dialog competes with the form for width.
+    if (heading) heading.after(host);
+    else if (stepContent) stepContent.prepend(host);
+    else (root.firstElementChild ?? root).after(host);
   }
   return host.shadowRoot ?? host.attachShadow({ mode: "open" });
 }

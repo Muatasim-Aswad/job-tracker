@@ -26,7 +26,7 @@ const LEGACY_QUESTION = "[data-test-form-element]";
 const SDUI_FIELD_KEY = '[componentkey^="easyApplyFieldFocus"]';
 const QUESTION_HINT = `${LEGACY_QUESTION}, ${SDUI_FIELD_KEY}`;
 const SDUI_RESUME = '[componentkey^="easyApplyUploadedResume"]';
-const SDUI_STEP_CONTENT = '[data-testid="lazy-column"]';
+export const SDUI_STEP_CONTENT = '[data-testid="lazy-column"]';
 const SDUI_STEP_TITLE = `${SDUI_STEP_CONTENT} > div > p:first-child`;
 const STEP_POSITION = /^(\d+)\s*\/\s*(\d+)\b/;
 const REPEATABLE = ".jobs-easy-apply-repeatable-groupings__groupings";
