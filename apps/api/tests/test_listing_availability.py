@@ -168,6 +168,7 @@ def test_job_cards_summarize_listing_availability_without_changing_status(
     assert card["availability"] == "unavailable"
     assert detail(client, ids["job_id"])["availability"] == "unavailable"
     assert card["listing_availability"] == {
+        "open_count": 0,
         "linkedin_open_count": 0,
         "unavailable_count": 1,
         "closed_count": 1,
@@ -178,7 +179,7 @@ def test_job_cards_summarize_listing_availability_without_changing_status(
 
 @pytest.mark.parametrize("platform", ["linkedin", "other"])
 @pytest.mark.parametrize("availability", ["unknown", "open"])
-def test_card_warning_suppression_requires_a_confirmed_open_linkedin_listing(
+def test_card_warning_suppression_requires_a_confirmed_open_listing(
     client: TestClient, platform: str, availability: str
 ) -> None:
     ids = capture(client, availability="unavailable", availability_observed_at=EARLIER)
@@ -192,7 +193,10 @@ def test_card_warning_suppression_requires_a_confirmed_open_linkedin_listing(
         },
     )
     assert response.status_code == 200, response.text
-    summary = client.get("/api/jobs").json()[0]["listing_availability"]
+    card = client.get("/api/jobs").json()[0]
+    assert card["availability"] == ("open" if availability == "open" else "unavailable")
+    summary = card["listing_availability"]
+    assert summary["open_count"] == int(availability == "open")
     assert summary["unavailable_count"] == 1
     assert summary["linkedin_open_count"] == int(platform == "linkedin" and availability == "open")
 
@@ -202,13 +206,13 @@ def test_card_warning_suppression_requires_a_confirmed_open_linkedin_listing(
     [
         ([], "unknown"),
         ([("linkedin", "unknown")], "unknown"),
-        ([("other", "open")], "unknown"),
+        ([("other", "open")], "open"),
         ([("linkedin", "open")], "open"),
         ([("other", "unavailable")], "unavailable"),
         ([("other", "closed")], "closed"),
         ([("linkedin", "closed"), ("other", "unavailable")], "unavailable"),
-        ([("linkedin", "closed"), ("other", "open")], "closed"),
-        ([("other", "unavailable"), ("other", "open")], "unavailable"),
+        ([("linkedin", "closed"), ("other", "open")], "open"),
+        ([("other", "unavailable"), ("other", "open")], "open"),
         ([("other", "closed"), ("linkedin", "unknown")], "closed"),
         ([("other", "closed"), ("linkedin", "open")], "open"),
         ([("other", "unavailable"), ("linkedin", "open")], "open"),
@@ -235,6 +239,22 @@ def test_job_availability_is_the_same_read_only_projection_in_summary_and_detail
     assert client.get("/api/jobs").json()[0]["availability"] == expected
     assert detail(client, ids["job_id"])["availability"] == expected
     assert conn.total_changes == before
+
+
+def test_open_listing_counts_include_each_platform_until_closure(client: TestClient) -> None:
+    ids = capture(client, availability="open")
+    capture(client, platform="other", job_id=ids["job_id"], availability="open")
+    summary = client.get("/api/jobs").json()[0]["listing_availability"]
+    assert summary["open_count"] == 2
+    assert summary["linkedin_open_count"] == 1
+
+    capture(client, availability="closed")
+    card = client.get("/api/jobs").json()[0]
+    assert card["availability"] == "open"
+    assert card["listing_availability"]["open_count"] == 1
+    assert card["listing_availability"]["linkedin_open_count"] == 0
+    assert card["listing_availability"]["closed_count"] == 1
+    assert detail(client, ids["job_id"])["status"] == "new"
 
 
 @pytest.mark.parametrize("operation", ["merge", "relink"])

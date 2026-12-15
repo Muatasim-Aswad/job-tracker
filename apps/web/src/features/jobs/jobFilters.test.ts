@@ -101,20 +101,40 @@ describe("listing availability filtering", () => {
   const jobs = [
     job({
       id: "closed-with-open",
-      listing_availability: { closed_count: 1, unavailable_count: 0, linkedin_open_count: 1 },
+      listing_availability: {
+        closed_count: 1,
+        unavailable_count: 0,
+        open_count: 1,
+        linkedin_open_count: 1,
+      },
     }),
     job({
       id: "unavailable-with-open",
-      listing_availability: { closed_count: 0, unavailable_count: 1, linkedin_open_count: 1 },
+      listing_availability: {
+        closed_count: 0,
+        unavailable_count: 1,
+        open_count: 1,
+        linkedin_open_count: 0,
+      },
     }),
     job({
       id: "both",
-      listing_availability: { closed_count: 1, unavailable_count: 1, linkedin_open_count: 0 },
+      listing_availability: {
+        closed_count: 1,
+        unavailable_count: 1,
+        open_count: 0,
+        linkedin_open_count: 0,
+      },
       starred: true,
     }),
     job({
       id: "unknown",
-      listing_availability: { closed_count: 0, unavailable_count: 0, linkedin_open_count: 0 },
+      listing_availability: {
+        closed_count: 0,
+        unavailable_count: 0,
+        open_count: 0,
+        linkedin_open_count: 0,
+      },
     }),
   ];
   it("shows jobs with at least one closed listing regardless of another open listing", () => {

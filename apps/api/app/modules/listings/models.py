@@ -6,6 +6,7 @@ from app.shared.enums import ListingAvailability
 
 
 class ListingAvailabilitySummary(BaseModel):
+    open_count: int = 0
     linkedin_open_count: int = 0
     unavailable_count: int = 0
     closed_count: int = 0
@@ -14,7 +15,7 @@ class ListingAvailabilitySummary(BaseModel):
 
     @property
     def state(self) -> ListingAvailability:
-        if self.linkedin_open_count > 0:
+        if self.open_count > 0:
             return ListingAvailability.OPEN
         if self.unavailable_count > 0:
             return ListingAvailability.UNAVAILABLE
