@@ -6,6 +6,16 @@ One version covers the whole product. The extension, the dashboard, and the serv
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-15
+
+### Added
+
+- Job summaries include `listing_availability.open_count` across all platforms alongside the LinkedIn count.
+
+### Fixed
+
+- A confirmed opening on any platform now marks the job as open and hides the board warning, even when a different listing has closed.
+
 ## [2.1.0] - 2026-12-15
 
 ### Changed

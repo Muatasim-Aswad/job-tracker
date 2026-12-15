@@ -52,6 +52,7 @@ function makeJob(overrides: Partial<JobSummary> = {}): JobSummary {
     application_stale_at: null,
     availability: "unknown",
     listing_availability: {
+      open_count: 0,
       linkedin_open_count: 0,
       unavailable_count: 0,
       closed_count: 0,

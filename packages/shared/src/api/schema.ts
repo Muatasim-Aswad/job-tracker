@@ -2385,6 +2385,11 @@ export interface components {
              */
             linkedin_open_count: number;
             /**
+             * Open Count
+             * @default 0
+             */
+            open_count: number;
+            /**
              * Unavailable Count
              * @default 0
              */
