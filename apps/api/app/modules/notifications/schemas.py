@@ -42,10 +42,15 @@ class PublicationAcknowledgment(BaseModel):
     published_at: AwareDatetime
 
 
+class ViewedPublication(PublicationAcknowledgment):
+    id: str
+
+
 class NotificationPage(BaseModel):
     items: list[Notification]
     next_cursor: str | None = None
     unread_count: int
+    stale_unread_count: int
 
 
 class PushKeys(BaseModel):

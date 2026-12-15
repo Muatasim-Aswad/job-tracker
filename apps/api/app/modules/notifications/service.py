@@ -12,10 +12,11 @@ from app.modules.notifications.schemas import (
     PublicationAcknowledgment,
     ReminderCreate,
     ReminderUpdate,
+    ViewedPublication,
     timestamp,
 )
 from app.modules.preferences import service as preferences
-from app.modules.preferences.schemas import ApplicationStaleness, Preferences
+from app.modules.preferences.schemas import ApplicationStaleness
 from app.shared.errors import ConflictError, NotFoundError, ValidationError
 from app.shared.timeutil import utc_now
 
@@ -114,6 +115,13 @@ def acknowledge(
     return get(conn, notification_id)
 
 
+def read_stale(conn: Conn, viewed: list[ViewedPublication]) -> None:
+    repository = NotificationRepository(conn)
+    now = utc_now()
+    for item in viewed:
+        repository.read_stale(item.id, timestamp(item.published_at), now)
+
+
 def list_notifications(
     conn: Conn,
     *,
@@ -132,10 +140,16 @@ def list_notifications(
         limit=limit + 1,
     )
     items = rows[:limit]
+    # Resolved records keep their original title and skip startup reconciliation.
+    for item in items:
+        if item.kind == "application_stale" and item.resolved_at:
+            item.title = item.title.removeprefix("Application stale: ")
+    unread, stale = repository.unread_counts()
     return NotificationPage(
         items=items,
         next_cursor=items[-1].id if len(rows) > limit else None,
-        unread_count=repository.unread_count(),
+        unread_count=unread,
+        stale_unread_count=stale,
     )
 
 
@@ -235,7 +249,9 @@ def publish_due(conn: Conn, now: str | None = None) -> PublicationBatch:
             update={
                 "state": "published",
                 "published_at": now,
-                "alert_suppressed_at": now if alert_muted(conn, item, choices) else None,
+                "alert_suppressed_at": now
+                if item.kind == "application_stale" or choices.notifications.muted
+                else None,
                 "revision": str(uuid4()),
                 "updated_at": now,
             }
@@ -255,27 +271,12 @@ def detach_job(conn: Conn, job_id: str) -> None:
     NotificationRepository(conn).detach_job(job_id, utc_now())
 
 
-def alert_muted(conn: Conn, item: Notification, settings: Preferences) -> bool:
-    if settings.notifications.muted:
-        return True
-    if item.kind != "application_stale":
-        return False
-    job = JobRepository(conn).get(item.job_id) if item.job_id else None
-    mode = (
-        getattr(settings.application_staleness, f"{job.status}_notifications", "off")
-        if job
-        else "off"
-    )
-    return mode != "on"
-
-
 def suppress_muted_pending(conn: Conn) -> bool:
     """Muting handles outstanding alerts silently; unmuting never replays them."""
-    settings = preferences.read(conn).settings
+    if not preferences.read(conn).settings.notifications.muted:
+        return False
     repository = NotificationRepository(conn)
-    changed = False
-    for item in repository.pending():
-        if alert_muted(conn, item, settings):
-            repository.suppress_alert(item.id, utc_now())
-            changed = True
-    return changed
+    pending = repository.pending()
+    for item in pending:
+        repository.suppress_alert(item.id, utc_now())
+    return bool(pending)

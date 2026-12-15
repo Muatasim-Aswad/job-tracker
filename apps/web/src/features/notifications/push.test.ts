@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { enablePush, disablePush } from "./push";
+import { enablePush, disablePush, pushEnabled } from "./push";
 import { request } from "../../infra/http";
 vi.mock("../../infra/http", () => ({ request: vi.fn() }));
 afterEach(() => {
@@ -79,6 +79,66 @@ it("bounds a browser subscription that never completes", async () => {
   const rejected = expect(pending).rejects.toThrow(
     "Browser push registration timed out. Try again.",
   );
-  await vi.advanceTimersByTimeAsync(10001);
+  await vi.advanceTimersByTimeAsync(60001);
   await rejected;
+});
+
+it("rolls back a new subscription if saving fails and verifies server enrollment", async () => {
+  const unsubscribe = vi.fn().mockResolvedValue(true);
+  const subscription = {
+    toJSON: () => ({
+      endpoint: "https://fcm.googleapis.com/test",
+      keys: { auth: "secret", p256dh: "public" },
+    }),
+    unsubscribe,
+  };
+  const getSubscription = vi.fn().mockResolvedValueOnce(null).mockResolvedValue(subscription);
+  const worker = { pushManager: { getSubscription, subscribe: async () => subscription } };
+  vi.stubGlobal("navigator", {
+    serviceWorker: { ready: Promise.resolve(worker), getRegistration: async () => worker },
+  });
+  vi.stubGlobal("PushManager", {});
+  vi.stubGlobal("Notification", { permission: "granted" });
+  vi.stubGlobal("isSecureContext", true);
+  vi.mocked(request)
+    .mockResolvedValueOnce({ application_server_key: "BA" })
+    .mockRejectedValueOnce(new Error("offline"));
+  await expect(enablePush()).rejects.toThrow("offline");
+  expect(unsubscribe).toHaveBeenCalledOnce();
+  vi.mocked(request).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  expect(await pushEnabled()).toBe(false);
+  expect(request).toHaveBeenLastCalledWith(
+    "/notifications/push-subscriptions/status",
+    expect.objectContaining({ body: JSON.stringify(subscription.toJSON()) }),
+  );
+  expect(await pushEnabled()).toBe(true);
+});
+
+it("saves a slow first subscription that takes longer than ten seconds", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("Notification", { permission: "granted" });
+  const value = {
+    endpoint: "https://fcm.googleapis.com/new",
+    keys: { auth: "secret", p256dh: "public" },
+  };
+  const worker = {
+    pushManager: {
+      getSubscription: async () => null,
+      subscribe: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 15000));
+        return { toJSON: () => value };
+      },
+    },
+  };
+  vi.stubGlobal("navigator", { serviceWorker: { ready: Promise.resolve(worker) } });
+  vi.mocked(request)
+    .mockResolvedValueOnce({ application_server_key: "BA" })
+    .mockResolvedValueOnce(undefined);
+  const pending = enablePush();
+  await vi.advanceTimersByTimeAsync(15001);
+  await pending;
+  expect(request).toHaveBeenLastCalledWith(
+    "/notifications/push-subscriptions",
+    expect.objectContaining({ body: JSON.stringify(value) }),
+  );
 });

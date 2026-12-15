@@ -9,7 +9,7 @@ export async function present(item: NotificationItem): Promise<void> {
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
       try {
         const registration =
-          typeof navigator !== "undefined" && navigator.serviceWorker?.controller
+          typeof navigator !== "undefined" && navigator.serviceWorker
             ? await navigator.serviceWorker.getRegistration()
             : null;
         if (registration && (await registration.pushManager.getSubscription())) {
@@ -32,7 +32,8 @@ export async function present(item: NotificationItem): Promise<void> {
 export function publication(value: unknown): NotificationItem | null {
   if (!value || typeof value !== "object") return null;
   const item = value as Partial<NotificationItem>;
-  return typeof item.id === "string" &&
+  return item.kind === "manual_reminder" &&
+    typeof item.id === "string" &&
     typeof item.title === "string" &&
     typeof item.published_at === "string" &&
     item.state === "published"

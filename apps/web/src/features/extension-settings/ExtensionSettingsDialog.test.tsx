@@ -299,16 +299,17 @@ it("saves independent stale alert modes and global mute in matching collapsed se
   fireEvent.click(notifications);
   expect(screen.queryByLabelText("Time zone")).toBeNull();
   expect(screen.queryByText("Time zone: UTC (automatic).")).toBeNull();
-  fireEvent.focus(screen.getByRole("button", { name: "About Daily stale alert time" }));
+  fireEvent.focus(screen.getByRole("button", { name: "About Daily update time" }));
   expect(await screen.findByRole("tooltip")).toHaveProperty(
     "textContent",
     "Time zone: UTC (automatic).",
   );
-  fireEvent.blur(screen.getByRole("button", { name: "About Daily stale alert time" }));
-  fireEvent.change(screen.getByLabelText("Applied stale alerts"), { target: { value: "off" } });
-  fireEvent.change(screen.getByLabelText("In process stale alerts"), {
-    target: { value: "muted" },
+  fireEvent.blur(screen.getByRole("button", { name: "About Daily update time" }));
+  fireEvent.change(screen.getByLabelText("Show applied jobs in Stale"), {
+    target: { value: "off" },
   });
+  expect(screen.getByLabelText("Show in-process jobs in Stale")).toHaveProperty("value", "on");
+  expect(screen.queryByRole("option", { name: "Muted" })).toBeNull();
   expect((screen.getByLabelText("Applied (days)") as HTMLInputElement).value).toBe("21");
   expect((screen.getByLabelText("In process (days)") as HTMLInputElement).value).toBe("14");
   fireEvent.click(screen.getByRole("checkbox", { name: "Mute all notifications" }));
@@ -321,7 +322,7 @@ it("saves independent stale alert modes and global mute in matching collapsed se
       application_staleness: {
         ...initial.settings.application_staleness,
         applied_notifications: "off",
-        in_process_notifications: "muted",
+        in_process_notifications: "on",
       },
     },
     "one",

@@ -15,6 +15,15 @@ import { BrowserNotificationSettings } from "./BrowserNotificationSettings";
 import { stubStorage } from "../../test/storage";
 import { toast } from "../../shared/toast";
 
+vi.mock("../jobs/queries", () => ({
+  useJobs: () => ({
+    data: [
+      { id: "job", attention: { days: 24 } },
+      { id: "other", attention: { days: 1 } },
+    ],
+  }),
+}));
+
 vi.mock("./client", () => ({
   api: {
     list: vi.fn(),
@@ -22,6 +31,7 @@ vi.mock("./client", () => ({
     update: vi.fn(),
     cancel: vi.fn(),
     read: vi.fn(),
+    readStale: vi.fn(),
     acknowledge: vi.fn(),
   },
 }));
@@ -74,7 +84,12 @@ beforeEach(() => {
   vi.mocked(disablePush).mockResolvedValue(undefined);
   vi.stubGlobal("EventSource", Source);
   vi.stubGlobal("Notification", { permission: "default" });
-  vi.mocked(api.list).mockResolvedValue({ items: [], next_cursor: null, unread_count: 0 });
+  vi.mocked(api.list).mockResolvedValue({
+    items: [],
+    next_cursor: null,
+    unread_count: 0,
+    stale_unread_count: 0,
+  });
   vi.mocked(api.acknowledge).mockResolvedValue(item);
   vi.mocked(api.create).mockResolvedValue(item);
 });
@@ -136,6 +151,7 @@ it("fetches an unread inbox without presenting or acknowledging a popup", async 
     items: [{ ...item, job_id: "linked-job" }],
     next_cursor: null,
     unread_count: 1,
+    stale_unread_count: 0,
   });
   render(<NotificationBell onOpenJob={openJob} />, { wrapper: wrapper() });
   fireEvent.click(await screen.findByRole("button", { name: "1 unread notification" }));
@@ -265,4 +281,104 @@ it("keeps card actions independent of job navigation and leaves unlinked cards u
     <NotificationCard item={item} busy={false} onRead={vi.fn()} onEdit={edit} onCancel={cancel} />,
   );
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("keeps stale jobs out of Inbox and reads only visible cards on the active tab", async () => {
+  const observe = vi.fn();
+  const unobserve = vi.fn();
+  type Entry = Pick<IntersectionObserverEntry, "target" | "isIntersecting" | "intersectionRatio">;
+  let intersect: (entries: Entry[]) => void;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: typeof intersect) {
+        intersect = callback;
+      }
+      observe = observe;
+      unobserve = unobserve;
+      disconnect = vi.fn();
+    },
+  );
+  const stale = {
+    ...item,
+    id: "stale",
+    job_id: "job",
+    kind: "application_stale" as const,
+    title: "Engineer at Example",
+  };
+  const rows = [
+    stale,
+    { ...stale, id: "second", job_id: "other", title: "Designer" },
+    { ...stale, id: "read", title: "Read", read_at: item.published_at },
+    { ...stale, id: "resolved", title: "Resolved job", resolved_at: item.published_at },
+  ];
+  vi.mocked(api.list).mockImplementation(async ({ kind }) => ({
+    items: kind === "application_stale" ? rows : [item],
+    next_cursor: null,
+    unread_count: 3,
+    stale_unread_count: 2,
+  }));
+  const info = vi.spyOn(toast, "info");
+  const openJob = vi.fn();
+  render(<NotificationBell onOpenJob={openJob} />, { wrapper: wrapper() });
+  fireEvent.click(await screen.findByRole("button", { name: "3 unread notifications" }));
+  expect(await screen.findByText(item.title)).toBeTruthy();
+  expect(screen.queryByText(stale.title)).toBeNull();
+  expect(api.list).toHaveBeenCalledWith(
+    expect.objectContaining({ state: "published", kind: "manual_reminder" }),
+  );
+  await act(async () => Source.current.emit("notification", stale));
+  expect(info).not.toHaveBeenCalled();
+  expect(api.acknowledge).not.toHaveBeenCalled();
+  expect(api.readStale).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("tab", { name: /Stale/ }));
+  const link = await screen.findByRole("link", { name: stale.title });
+  const card = link.closest("li")!;
+  expect(card.querySelector("svg")).toBeNull();
+  expect(card.textContent).toContain("24 days inactive");
+  expect(card.querySelector("time")?.dateTime).toBe(stale.published_at);
+  expect(screen.getByText("Designer").closest("li")?.textContent).toContain("1 day inactive");
+  expect(screen.getByText("Resolved job").closest("li")?.textContent).not.toContain("inactive");
+  expect(screen.queryByText(item.title)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mark read" })).toBeNull();
+  await waitFor(() => expect(observe).toHaveBeenCalledTimes(2));
+  const entries: Entry[] = [
+    { target: link.closest("li")!, isIntersecting: true, intersectionRatio: 1 },
+    {
+      target: screen.getByText("Designer").closest("li")!,
+      isIntersecting: true,
+      intersectionRatio: 0.1,
+    },
+  ];
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  act(() => intersect(entries));
+  expect(api.readStale).not.toHaveBeenCalled();
+  hidden.mockReturnValue(false);
+  act(() => intersect(entries));
+  await waitFor(() => expect(api.readStale).toHaveBeenCalledOnce());
+  expect(vi.mocked(api.readStale).mock.calls[0][0]).toEqual([
+    { id: "stale", published_at: item.published_at },
+  ]);
+  expect(api.read).not.toHaveBeenCalled();
+  fireEvent.click(link);
+  expect(openJob).toHaveBeenCalledWith("job");
+});
+
+it("shows a native reminder on the first visit before the worker controls the page", async () => {
+  const showNotification = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("Notification", { permission: "granted" });
+  vi.stubGlobal("navigator", {
+    serviceWorker: {
+      controller: null,
+      getRegistration: async () => ({
+        pushManager: { getSubscription: async () => ({}) },
+        showNotification,
+      }),
+    },
+  });
+  render(<NotificationBell onOpenJob={vi.fn()} />, { wrapper: wrapper() });
+  act(() => Source.current.emit("notification", { ...item, id: "first-load" }));
+  await waitFor(() => expect(showNotification).toHaveBeenCalledOnce());
+  expect(api.acknowledge).toHaveBeenCalledOnce();
 });

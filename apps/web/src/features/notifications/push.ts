@@ -39,10 +39,21 @@ function keyBytes(key: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(value, (c) => c.charCodeAt(0));
 }
 
+function subscriptionBody(subscription: PushSubscription): string {
+  const { endpoint, keys } = subscription.toJSON();
+  return JSON.stringify({ endpoint, keys });
+}
+
 export async function pushEnabled(): Promise<boolean> {
-  if (!pushSupported()) return false;
-  const existing = await navigator.serviceWorker.getRegistration();
-  return !!(await existing?.pushManager.getSubscription());
+  if (!pushSupported() || Notification.permission !== "granted") return false;
+  const worker = await navigator.serviceWorker.getRegistration();
+  const subscription = await worker?.pushManager.getSubscription();
+  if (!subscription) return false;
+  return request<boolean>("/notifications/push-subscriptions/status", {
+    method: "POST",
+    signal: AbortSignal.timeout(8000),
+    body: subscriptionBody(subscription),
+  });
 }
 
 export async function enablePush(): Promise<void> {
@@ -58,34 +69,32 @@ export async function enablePush(): Promise<void> {
   if (!config.application_server_key)
     throw new Error("Push notifications are disabled on this server.");
   const worker = await registration();
-  let subscription = await worker.pushManager.getSubscription();
+  const current = await worker.pushManager.getSubscription();
   const desired = keyBytes(config.application_server_key);
-  const old = subscription?.options.applicationServerKey;
-  if (
-    subscription &&
-    old &&
-    btoa(String.fromCharCode(...new Uint8Array(old)))
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "") !== config.application_server_key
-  ) {
-    await subscription.unsubscribe();
-    subscription = null;
+  const old = new Uint8Array(current?.options.applicationServerKey ?? new ArrayBuffer(0));
+  const reuse =
+    current && old.length === desired.length && desired.every((byte, i) => byte === old[i]);
+  if (!reuse) await current?.unsubscribe();
+  const subscription = reuse
+    ? current
+    : await within(
+        worker.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: desired,
+        }),
+        60000,
+        "Browser push registration timed out. Try again.",
+      );
+  try {
+    await request("/notifications/push-subscriptions", {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      body: subscriptionBody(subscription),
+    });
+  } catch (error) {
+    if (!reuse) await subscription.unsubscribe().catch(() => {});
+    throw error;
   }
-  subscription ??= await within(
-    worker.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: desired,
-    }),
-    10000,
-    "Browser push registration timed out. Try again.",
-  );
-  const value = subscription.toJSON();
-  await request("/notifications/push-subscriptions", {
-    method: "POST",
-    signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({ endpoint: value.endpoint, keys: value.keys }),
-  });
 }
 
 export async function disablePush(): Promise<void> {

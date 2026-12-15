@@ -60,6 +60,7 @@ def test_stale_notification_rearms_same_row_and_rejects_old_receipts(
     emit(client, job_id, "applied", PAST)
     scheduled = client.get("/api/notifications", params={"job_id": job_id}).json()["items"][0]
     assert scheduled["kind"] == "application_stale"
+    assert scheduled["title"] == "Engineer at Example"
     assert scheduled["scheduled_at"] == NOW
     assert (
         client.get(f"/api/jobs/{job_id}").json()["application_stale_at"]
@@ -95,6 +96,35 @@ def test_stale_notification_rearms_same_row_and_rejects_old_receipts(
         == 409
     )
     assert len(client.get("/api/notifications", params={"job_id": job_id}).json()["items"]) == 1
+
+
+def test_stale_tab_reads_only_viewed_publications_without_reordering(
+    client: TestClient, conn: sqlite3.Connection
+) -> None:
+    for key in ("first", "second", "third"):
+        emit(client, job(client, key), "applied", PAST)
+    reminder = client.post(
+        "/api/notifications", json={"title": "Call", "scheduled_at": PAST}
+    ).json()
+    service.publish_due(conn, NOW)
+    conn.commit()
+    params = {"state": "published", "kind": "application_stale"}
+    page = client.get("/api/notifications", params=params).json()
+    first, second, third = page["items"]
+    assert page["unread_count"] == 4 and page["stale_unread_count"] == 3
+    assert all(row["alert_suppressed_at"] == NOW for row in page["items"])
+    assert [row.id for row in NotificationRepository(conn).pending()] == [reminder["id"]]
+
+    viewed = [{"id": row["id"], "published_at": NOW} for row in (first, second, reminder)]
+    viewed.append({"id": third["id"], "published_at": PAST})
+    for _ in range(2):
+        assert client.post("/api/notifications/stale/read", json=viewed).status_code == 204
+    after = client.get("/api/notifications", params=params).json()
+    assert after["unread_count"] == 2 and after["stale_unread_count"] == 1
+    assert [row["read_at"] for row in after["items"]] == [NOW, NOW, None]
+    next_page = client.get("/api/notifications", params={**params, "before": second["id"]}).json()
+    assert next_page["items"] == [third]
+    assert service.get(conn, reminder["id"]).read_at is None
 
 
 def test_manual_reminders_can_share_time_and_job_and_edit_with_revision(client: TestClient) -> None:
@@ -195,12 +225,15 @@ def test_terminal_status_resolves_published_alert_and_stops_pending_delivery(
 ) -> None:
     job_id = job(client)
     emit(client, job_id, "applied", PAST)
-    service.publish_due(conn, NOW)
+    published = service.publish_due(conn, NOW).publications[0]
+    legacy = published.model_copy(update={"title": "Application stale: Engineer at Example"})
+    NotificationRepository(conn).save(legacy)
     conn.commit()
     emit(client, job_id, "rejected", NOW)
     item = client.get("/api/notifications").json()["items"][0]
     assert item["state"] == "published"
     assert item["resolved_at"] is not None
+    assert item["title"] == "Engineer at Example"
     assert NotificationRepository(conn).pending() == []
 
 
@@ -503,6 +536,43 @@ def test_daily_clock_observes_saved_timezone(deadline: str, now: str, expected: 
     )
 
 
+def test_default_push_contact_signs_and_encrypts_reminders(tmp_path) -> None:
+    import base64
+    import json
+    from unittest.mock import patch
+
+    import http_ece
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    from py_vapid import Vapid
+
+    from app.infra.web_push import WebPushSender
+
+    def encode(data: bytes) -> str:
+        return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+    sender = WebPushSender(tmp_path / "vapid.pem", Settings().web_push_subject)
+    browser_key = ec.generate_private_key(ec.SECP256R1())
+    auth = b"a" * 16
+    subscription = {
+        "endpoint": "https://fcm.googleapis.com/test",
+        "keys": {
+            "p256dh": encode(
+                browser_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+            ),
+            "auth": encode(auth),
+        },
+    }
+    payload = {"id": "test", "title": "Call back", "published_at": NOW}
+    with patch("requests.post") as post:
+        post.return_value.status_code = 201
+        assert sender.send(subscription, payload) == "sent"
+    request = post.call_args.kwargs
+    assert Vapid.verify(request["headers"]["Authorization"])
+    clear = http_ece.decrypt(request["data"], private_key=browser_key, auth_secret=auth)
+    assert json.loads(clear) == payload
+
+
 def test_push_key_is_private_persistent_and_expired_subscriptions_are_removed(
     client: TestClient, conn: sqlite3.Connection, tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -516,13 +586,18 @@ def test_push_key_is_private_persistent_and_expired_subscriptions_are_removed(
     repository.subscribe_push(
         "https://fcm.googleapis.com/example", "public", "auth", sender.public_key, NOW
     )
+    emit(client, job(client), "applied", PAST)
+    stale = service.publish_due(conn, NOW).publications[0]
+    # Simulate a previously published unsuppressed row from an older installation.
+    repository.save(stale.model_copy(update={"alert_suppressed_at": None}))
+    conn.commit()
     client.post("/api/notifications", json={"title": "Push", "scheduled_at": PAST})
     calls = []
     monkeypatch.setattr(
         sender, "send", lambda subscription, payload: calls.append(payload) or "expired"
     )
     cycle(Database(conn), BroadcastHub(), lambda: None, scheduler_enabled=True, push_sender=sender)
-    assert len(calls) == 1
+    assert [call["kind"] for call in calls] == ["manual_reminder"]
     assert repository.push_subscriptions(sender.public_key) == []
     # Vendor acceptance/removal cannot assert a client handled the publication.
     assert len(repository.pending()) == 1
@@ -573,7 +648,14 @@ def test_push_routes_register_and_remove_subscription_without_exposing_private_k
             "auth": base64.urlsafe_b64encode(b"x" * 16).decode().rstrip("="),
         },
     }
+    status = "/api/notifications/push-subscriptions/status"
+    assert client.post(status, json=body).json() is False
     assert client.post("/api/notifications/push-subscriptions", json=body).status_code == 204
+    assert client.post(status, json=body).json() is True
+    new_sender = WebPushSender(tmp_path / "rotated.pem", "https://example.com")
+    monkeypatch.setattr(app.state.resources, "web_push", new_sender)
+    assert client.post(status, json=body).json() is False
+    monkeypatch.setattr(app.state.resources, "web_push", sender)
     assert len(NotificationRepository(conn).push_subscriptions(sender.public_key)) == 1
     assert (
         client.request(

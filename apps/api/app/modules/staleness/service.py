@@ -36,7 +36,7 @@ def reconcile(conn: Conn, job_ids: list[str] | None = None, *, reschedule: bool 
         due_at = deadline(job.status, activity.get(job.id) or job.updated_at, rules)
         if job.application_stale_at != due_at:
             jobs.set_stale_at(job.id, due_at)
-        title = f"Application stale: {job.title or 'Untitled job'}"
+        title = job.title or "Untitled job"
         if job.company:
             title += f" at {job.company}"
         notifications.reconcile_stale(

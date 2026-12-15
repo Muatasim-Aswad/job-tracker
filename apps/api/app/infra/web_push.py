@@ -10,6 +10,8 @@ from typing import Literal
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from py_vapid import Vapid
+from pydantic import HttpUrl
 from pywebpush import WebPushException, webpush
 
 logger = logging.getLogger("uvicorn.error")
@@ -35,7 +37,13 @@ class WebPushSender:
             serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
         )
         self.public_key = base64.urlsafe_b64encode(public).decode().rstrip("=")
-        self._key_file = key_file
+        # py-vapid only accepts bare HTTPS hosts. Validate contact URLs with paths here.
+        https_contact = subject.lower().startswith("https://")
+        if https_contact:
+            contact = HttpUrl(subject)
+            if contact.username or contact.password:
+                raise ValueError("Web Push contact URLs must not contain credentials")
+        self._vapid = Vapid(private_key=key, conf={"no-strict": https_contact})
         self._subject = subject
 
     def send(
@@ -51,7 +59,7 @@ class WebPushSender:
             webpush(
                 subscription_info=subscription,
                 data=json.dumps(payload, ensure_ascii=False),
-                vapid_private_key=str(self._key_file),
+                vapid_private_key=self._vapid,
                 vapid_claims={"sub": self._subject},
                 timeout=5,
                 ttl=86400,

@@ -3,6 +3,7 @@ import { notificationTarget, receivePush } from "./pushNotifications";
 
 const item = {
   id: "push-fixture",
+  kind: "manual_reminder",
   published_at: "2026-11-10T09:00:00+00:00",
   job_id: "job-fixture",
   title: "Follow up",
@@ -29,6 +30,7 @@ it("shows and acknowledges one verified publication, then only reacknowledges re
 });
 
 it.each([
+  { kind: "application_stale" },
   { alert_suppressed_at: "muted" },
   { read_at: "read" },
   { resolved_at: "resolved" },

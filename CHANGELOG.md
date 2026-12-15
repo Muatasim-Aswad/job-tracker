@@ -6,6 +6,16 @@ One version covers the whole product. The extension, the dashboard, and the serv
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-15
+
+### Changed
+
+- Move stale applications into a silent Stale tab. Cards show the job, company, days inactive and notification date. Viewing a card marks it read.
+
+### Fixed
+
+- Sign Web Push reminders with the default contact URL, allow slower first-time browser registration and check that the server has the device subscription.
+
 ## [2.0.4] - 2026-11-30
 
 ### Fixed

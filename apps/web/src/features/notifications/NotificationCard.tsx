@@ -1,12 +1,14 @@
 import { Bell, Check, Clock3, Pencil, X } from "lucide-react";
 import type { NotificationItem } from "@job-tracker/shared/api";
-import { retainedDateTime } from "../../shared/format";
+import { retainedDateTime, shortDate } from "../../shared/format";
 import { ExpandableText } from "../../shared/ui/ExpandableText";
 import { IconButton } from "../../shared/ui/IconButton";
+import { copy as jobCopy } from "../jobs/copy";
 import { copy } from "./copy";
 
 export function NotificationCard({
   item,
+  inactiveDays,
   busy,
   onRead,
   onEdit,
@@ -14,6 +16,7 @@ export function NotificationCard({
   onOpenJob,
 }: {
   item: NotificationItem;
+  inactiveDays?: number;
   busy: boolean;
   onRead: () => void;
   onEdit: () => void;
@@ -21,6 +24,7 @@ export function NotificationCard({
   onOpenJob?: () => void;
 }) {
   const unread = item.state === "published" && !item.read_at && !item.resolved_at;
+  const stale = item.kind === "application_stale";
   const editable = item.state === "scheduled" && item.kind === "manual_reminder";
   const timestamp = item.published_at ?? item.scheduled_at;
   return (
@@ -29,8 +33,12 @@ export function NotificationCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-1.5">
-          <Bell size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-muted" />
-          <h4 className="min-w-0 break-words text-xs font-medium text-ink">
+          {!stale && (
+            <Bell size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-muted" />
+          )}
+          <h4
+            className={`min-w-0 break-words text-sm ${unread ? "font-semibold text-ink" : "font-medium text-ink-soft"}`}
+          >
             {onOpenJob && item.job_id ? (
               <a
                 href={`/?view=jobs&job=${encodeURIComponent(item.job_id)}`}
@@ -57,13 +65,14 @@ export function NotificationCard({
           </h4>
           {unread && (
             <span
-              className="mt-1 size-1.5 shrink-0 rounded-full bg-accent"
+              role="img"
+              className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent"
               aria-label={copy.unread(1)}
             />
           )}
         </div>
         <div className="relative z-10 flex shrink-0 items-center gap-1 text-ink-faint opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-          {item.state === "published" && !item.read_at && (
+          {unread && (!stale || typeof IntersectionObserver === "undefined") && (
             <IconButton size="sm" label={copy.read} disabled={busy} onClick={onRead}>
               <Check size={13} />
             </IconButton>
@@ -81,8 +90,15 @@ export function NotificationCard({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-micro text-ink-muted">
-        <Clock3 size={11} aria-hidden="true" />
-        <time dateTime={timestamp}>{retainedDateTime(timestamp)}</time>
+        {!stale && <Clock3 size={11} aria-hidden="true" />}
+        {stale && inactiveDays !== undefined && (
+          <span className="text-xs font-medium text-ink-soft">
+            {jobCopy.inactivity(inactiveDays)}
+          </span>
+        )}
+        <time dateTime={timestamp} className={stale ? "ml-auto" : undefined}>
+          {stale ? shortDate(timestamp) : retainedDateTime(timestamp)}
+        </time>
         {item.resolved_at && (
           <span className="rounded bg-surface-hover px-1.5 py-0.5">{copy.resolved}</span>
         )}

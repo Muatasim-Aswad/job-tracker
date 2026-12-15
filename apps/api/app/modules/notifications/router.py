@@ -3,7 +3,7 @@ import json
 from collections.abc import AsyncIterator
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Body, Query
 from starlette.responses import StreamingResponse
 
 from app.infra.transactions import transaction
@@ -20,6 +20,7 @@ from app.modules.notifications.schemas import (
     ReminderCancel,
     ReminderCreate,
     ReminderUpdate,
+    ViewedPublication,
 )
 from app.platform.dependencies import ConnDep
 from app.shared.errors import ValidationError
@@ -64,9 +65,23 @@ def subscribe_push(*, conn: ConnDep, runtime: RuntimeDep, body: PushSubscription
     )
 
 
+@router.post("/notifications/push-subscriptions/status")
+def push_status(*, conn: ConnDep, runtime: RuntimeDep, body: PushSubscriptionCreate) -> bool:
+    return runtime.web_push is not None and NotificationRepository(conn).has_push_subscription(
+        body.endpoint, body.keys.p256dh, body.keys.auth, runtime.web_push.public_key
+    )
+
+
 @router.delete("/notifications/push-subscriptions", status_code=204)
 def unsubscribe_push(*, conn: ConnDep, body: PushSubscriptionDelete) -> None:
     NotificationRepository(conn).unsubscribe_push(body.endpoint)
+
+
+@router.post("/notifications/stale/read", status_code=204)
+def read_stale(
+    *, conn: ConnDep, body: list[ViewedPublication] = Body(min_length=1, max_length=100)
+) -> None:
+    service.read_stale(conn, body)
 
 
 @router.get("/notifications/stream")

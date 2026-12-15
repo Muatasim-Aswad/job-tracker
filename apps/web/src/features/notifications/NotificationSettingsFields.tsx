@@ -65,7 +65,7 @@ export function NotificationSettingsFields({
                   aria-label={
                     stage === "applied" ? copy.staleSettings.applied : copy.staleSettings.inProcess
                   }
-                  value={staleness[key]}
+                  value={staleness[key] === "off" ? "off" : "on"}
                   className={FIELD + " max-w-32 sm:max-w-44"}
                   onChange={(event) =>
                     onStalenessChange({
@@ -75,7 +75,6 @@ export function NotificationSettingsFields({
                   }
                 >
                   <option value="on">{copy.staleSettings.on}</option>
-                  <option value="muted">{copy.staleSettings.muted}</option>
                   <option value="off">{copy.staleSettings.off}</option>
                 </select>
               </label>

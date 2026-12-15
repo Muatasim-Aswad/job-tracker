@@ -51,6 +51,7 @@ export async function receivePush(
   if (response.status === 404) return;
   if (!response.ok) throw new Error("Couldn’t verify notification");
   const current = (await response.json()) as {
+    kind?: string;
     published_at?: string;
     state?: string;
     read_at?: string | null;
@@ -58,6 +59,7 @@ export async function receivePush(
     alert_suppressed_at?: string | null;
   };
   if (
+    current.kind !== "manual_reminder" ||
     current.published_at !== item.published_at ||
     current.state !== "published" ||
     current.read_at ||

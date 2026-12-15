@@ -108,6 +108,7 @@ export function BrowserNotificationSettings({ disabled }: { disabled: boolean })
           </button>
         )}
       </div>
+      {!supported && <p className="text-xs text-ink-muted">{copy.pushRequirements}</p>}
       {error && (
         <p id={id} role="alert" className="text-xs text-red-600 dark:text-red-400">
           {error}
