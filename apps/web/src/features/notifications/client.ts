@@ -1,4 +1,5 @@
 import type {
+  components,
   NotificationItem,
   NotificationPage,
   ReminderCreate,
@@ -6,7 +7,11 @@ import type {
 } from "@job-tracker/shared/api";
 import { request, toQuery } from "../../infra/http";
 
+export type ViewedPublication = components["schemas"]["ViewedPublication"];
+
 export const api = {
+  readStale: (items: ViewedPublication[]): Promise<void> =>
+    request("/notifications/stale/read", { method: "POST", body: JSON.stringify(items) }),
   list: (filters: {
     job_id?: string;
     kind?: NotificationItem["kind"];

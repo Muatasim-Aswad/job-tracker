@@ -677,6 +677,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "libsql" },
+    { name = "py-vapid" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyturso" },
@@ -698,6 +699,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.141.0" },
     { name = "libsql", specifier = ">=0.1.11" },
+    { name = "py-vapid", specifier = ">=1.9.6" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pydantic-settings", specifier = ">=2.14.2" },
     { name = "pyturso", specifier = ">=0.7.2" },

@@ -64,11 +64,13 @@ class NotificationRepository:
         ascending = state == "scheduled"
         comparison = ">" if ascending else "<"
         direction = "ASC" if ascending else "DESC"
+        # Automatic reads must not shift the next unseen card under the viewport.
+        unread_first = state == "published" and kind != "application_stale"
         read_order = "(read_at IS NOT NULL OR resolved_at IS NOT NULL)"
         if anchor is not None:
             value = getattr(anchor, sort_column)
             seek = f"({sort_column} {comparison} ? OR ({sort_column} = ? AND id {comparison} ?))"
-            if state == "published":
+            if unread_first:
                 rank = int(anchor.read_at is not None or anchor.resolved_at is not None)
                 clauses.append(f"({read_order} > ? OR ({read_order} = ? AND {seek}))")
                 params.extend([rank, rank, value, value, anchor.id])
@@ -76,7 +78,7 @@ class NotificationRepository:
                 clauses.append(seek)
                 params.extend([value, value, anchor.id])
         ordering = f"{sort_column} {direction}, id {direction}"
-        if state == "published":
+        if unread_first:
             ordering = f"{read_order} ASC, {ordering}"
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         rows = query_all(
@@ -86,12 +88,28 @@ class NotificationRepository:
         )
         return [Notification(**row) for row in rows]
 
-    def unread_count(self) -> int:
+    def unread_counts(self) -> tuple[int, int]:
         row = query_one(
             self.conn,
-            "SELECT COUNT(*) AS n FROM notifications WHERE state = 'published' AND read_at IS NULL AND resolved_at IS NULL",
+            """
+            SELECT COUNT(*) AS total, COUNT(CASE WHEN kind = 'application_stale' THEN 1 END) AS stale
+            FROM notifications
+            WHERE state = 'published' AND read_at IS NULL AND resolved_at IS NULL
+            """,
         )
-        return int(row["n"]) if row else 0
+        assert row is not None
+        return int(row["total"]), int(row["stale"])
+
+    def read_stale(self, notification_id: str, publication: str, now: str) -> None:
+        execute(
+            self.conn,
+            """
+            UPDATE notifications SET delivered_at = COALESCE(delivered_at, ?), read_at = ?
+            WHERE id = ? AND published_at = ? AND state = 'published' AND kind = 'application_stale'
+              AND read_at IS NULL AND resolved_at IS NULL
+            """,
+            (now, now, notification_id, publication),
+        )
 
     def get(self, notification_id: str) -> Notification | None:
         row = query_one(self.conn, "SELECT * FROM notifications WHERE id = ?", (notification_id,))
@@ -105,6 +123,17 @@ class NotificationRepository:
             "INSERT INTO notification_push_subscriptions(endpoint,p256dh,auth,application_server_key,created_at) VALUES(?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth,application_server_key=excluded.application_server_key",
             (endpoint, public, auth, server_key, now),
         )
+
+    def has_push_subscription(self, endpoint: str, public: str, auth: str, server_key: str) -> bool:
+        row = query_one(
+            self.conn,
+            """
+            SELECT 1 FROM notification_push_subscriptions
+            WHERE endpoint = ? AND p256dh = ? AND auth = ? AND application_server_key = ?
+            """,
+            (endpoint, public, auth, server_key),
+        )
+        return row is not None
 
     def unsubscribe_push(self, endpoint: str) -> None:
         execute(
@@ -143,7 +172,7 @@ class NotificationRepository:
     def pending(self) -> list[Notification]:
         rows = query_all(
             self.conn,
-            "SELECT * FROM notifications WHERE state = 'published' AND delivered_at IS NULL AND resolved_at IS NULL AND alert_suppressed_at IS NULL ORDER BY published_at, id",
+            "SELECT * FROM notifications WHERE kind = 'manual_reminder' AND state = 'published' AND delivered_at IS NULL AND resolved_at IS NULL AND alert_suppressed_at IS NULL ORDER BY published_at, id",
         )
         return [Notification(**row) for row in rows]
 

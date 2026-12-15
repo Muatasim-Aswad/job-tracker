@@ -7,3 +7,10 @@ export function retainedDateTime(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? value : localDateTime(value);
 }
+
+export function shortDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf())
+    ? value
+    : date.toLocaleDateString(undefined, { dateStyle: "medium" });
+}

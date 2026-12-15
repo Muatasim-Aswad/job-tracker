@@ -2,22 +2,38 @@ import { useCallback, useRef, useState } from "react";
 import { Bell, Plus, X } from "lucide-react";
 import { IconButton } from "../../shared/ui/IconButton";
 import { useFocusTrap, useScrollLock } from "../../shared/useFocusTrap";
-import { NotificationList } from "./NotificationList";
+import { NotificationList, StaleNotificationList } from "./NotificationList";
 import { ReminderForm } from "./ReminderForm";
 import { useNotifications } from "./queries";
 import { useNotificationTimeZone } from "./useNotificationTimeZone";
 import { useNotificationStream } from "./useNotificationStream";
 import { copy } from "./copy";
 
-function Inbox({ onClose, onOpenJob }: { onClose: () => void; onOpenJob: (id: string) => void }) {
+const tabs = ["inbox", "stale", "scheduled"] as const;
+type Tab = (typeof tabs)[number];
+
+function Inbox({
+  onClose,
+  onOpenJob,
+  unread,
+}: {
+  onClose: () => void;
+  onOpenJob: (id: string) => void;
+  unread: Record<Tab, number>;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<"published" | "scheduled">("published");
+  const [tab, setTab] = useState<Tab>("inbox");
   const [adding, setAdding] = useState(false);
   const close = useCallback(() => {
     if (!adding) onClose();
   }, [adding, onClose]);
   useFocusTrap(ref, close);
   useScrollLock();
+  function openJob(id: string) {
+    onClose();
+    onOpenJob(id);
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="absolute inset-0 bg-overlay" onClick={close} />
@@ -29,7 +45,7 @@ function Inbox({ onClose, onOpenJob }: { onClose: () => void; onOpenJob: (id: st
         tabIndex={-1}
         className="relative flex h-full w-full max-w-md flex-col border-l border-line bg-canvas text-ink shadow-2xl outline-none"
       >
-        <div className="border-b border-line p-5">
+        <div className="border-b border-line px-5 pt-4">
           <div className="flex items-center justify-between">
             <h2 id="notifications-title" className="font-semibold">
               {copy.title}
@@ -43,29 +59,56 @@ function Inbox({ onClose, onOpenJob }: { onClose: () => void; onOpenJob: (id: st
               </IconButton>
             </div>
           </div>
-          <div className="mt-4 flex gap-4" role="tablist" aria-label={copy.title}>
-            {(["published", "scheduled"] as const).map((value) => (
+          <div className="mt-2 flex gap-4 sm:gap-6" role="tablist" aria-label={copy.title}>
+            {tabs.map((value, index) => (
               <button
                 key={value}
                 role="tab"
+                id={`notifications-${value}`}
+                aria-controls="notifications-panel"
+                tabIndex={tab === value ? 0 : -1}
+                onKeyDown={(event) => {
+                  const offset =
+                    event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+                  if (!offset) return;
+                  event.preventDefault();
+                  const next = tabs[(index + offset + tabs.length) % tabs.length];
+                  setTab(next);
+                  document.getElementById(`notifications-${next}`)?.focus();
+                }}
                 aria-selected={tab === value}
                 onClick={() => setTab(value)}
-                className={`border-b-2 pb-2 text-sm ${tab === value ? "border-accent font-medium text-accent" : "border-transparent text-ink-muted"}`}
+                className={`flex items-center gap-1 border-b-2 py-3 text-sm focus-visible:outline-accent ${tab === value ? "border-accent font-medium text-accent" : "border-transparent text-ink-muted"}`}
               >
-                {value === "published" ? copy.inbox : copy.scheduled}
+                {copy[value]}
+                {unread[value] > 0 && (
+                  <span
+                    className="rounded-full bg-surface-hover px-1.5 text-xs tabular-nums"
+                    aria-label={copy.unread(unread[value])}
+                  >
+                    {unread[value] > 99 ? "99+" : unread[value]}
+                  </span>
+                )}
               </button>
             ))}
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" role="tabpanel">
-          <NotificationList
-            state={tab}
-            kind={tab === "scheduled" ? "manual_reminder" : undefined}
-            onOpenJob={(id) => {
-              onClose();
-              onOpenJob(id);
-            }}
-          />
+        <div
+          key={tab}
+          id="notifications-panel"
+          aria-labelledby={`notifications-${tab}`}
+          className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
+          role="tabpanel"
+        >
+          {tab === "stale" ? (
+            <StaleNotificationList covered={adding} onOpenJob={openJob} />
+          ) : (
+            <NotificationList
+              state={tab === "scheduled" ? "scheduled" : "published"}
+              kind="manual_reminder"
+              onOpenJob={openJob}
+            />
+          )}
         </div>
         {adding && <ReminderForm onClose={() => setAdding(false)} />}
       </div>
@@ -79,8 +122,10 @@ export function NotificationBell({ onOpenJob }: { onOpenJob: (id: string) => voi
   );
   useNotificationStream();
   useNotificationTimeZone();
-  const query = useNotifications("published");
-  const count = query.data?.pages[0]?.unread_count ?? 0;
+  const query = useNotifications("published", undefined, "manual_reminder");
+  const page = query.data?.pages[0];
+  const count = page?.unread_count ?? 0;
+  const stale = page?.stale_unread_count ?? 0;
   return (
     <div className="relative ml-auto lg:ml-0">
       <IconButton label={count ? copy.unread(count) : copy.open} onClick={() => setOpen(true)}>
@@ -91,7 +136,13 @@ export function NotificationBell({ onOpenJob }: { onOpenJob: (id: string) => voi
           </span>
         )}
       </IconButton>
-      {open && <Inbox onClose={() => setOpen(false)} onOpenJob={onOpenJob} />}
+      {open && (
+        <Inbox
+          unread={{ inbox: count - stale, stale, scheduled: 0 }}
+          onClose={() => setOpen(false)}
+          onOpenJob={onOpenJob}
+        />
+      )}
     </div>
   );
 }

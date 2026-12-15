@@ -36,5 +36,6 @@ export function useNotificationActions() {
     mutationFn: (item: NotificationItem) => api.read(item),
     onSuccess: refresh,
   });
-  return { create, update, cancel, read };
+  const readStale = useMutation({ mutationFn: api.readStale, onSuccess: refresh });
+  return { create, update, cancel, read, readStale };
 }

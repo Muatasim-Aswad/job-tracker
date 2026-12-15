@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings>=2.14.2",
     "uvicorn[standard]>=0.52.1",
     "pywebpush>=2.5.0",
+    "py-vapid>=1.9.6",
 ]
 
 [project.scripts]
