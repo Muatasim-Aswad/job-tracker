@@ -19,6 +19,15 @@ afterEach(() => {
 
 describe("content-script navigation recovery", () => {
   it("reinjects the Easy Apply entry in top documents and application frames", async () => {
+    const PlatformURL = URL;
+    vi.stubGlobal(
+      "URL",
+      class extends PlatformURL {
+        override get hostname() {
+          return super.hostname.replace("*", "%2A");
+        }
+      },
+    );
     const committed: NavigationListener[] = [];
     const historyUpdated: NavigationListener[] = [];
     const executeScript = vi.fn(async () => []);

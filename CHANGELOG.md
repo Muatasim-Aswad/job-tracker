@@ -6,6 +6,12 @@ One version covers the whole product. The extension, the dashboard, and the serv
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-16
+
+### Fixed
+
+- Parse Indeed’s regional site pattern before registering navigation listeners so the extension can connect to Job Tracker in Chromium.
+
 ## [2.4.0] - 2026-12-16
 
 ### Added
