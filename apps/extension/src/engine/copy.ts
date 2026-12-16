@@ -1,4 +1,13 @@
 export const copy = {
+  detail: {
+    copyDescription: "Copy Job Description",
+    copyDetails: "Copy the job title, company, link and description",
+    nothingToCopy: "Nothing to copy",
+    copied: "Copied ✓",
+    copyFailed: "Copy failed",
+    blockedCompany: "blocked company",
+    closedToApplications: "closed to applications",
+  },
   actions: {
     previousApplications: (count: number, company: string | null | undefined) =>
       `${count} previous application${count > 1 ? "s" : ""} to ${company} — open the dashboard filtered to this company`,

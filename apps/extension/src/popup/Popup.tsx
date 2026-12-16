@@ -22,23 +22,19 @@ import { Settings } from "./Settings";
 import { Results } from "./Results";
 import { Detail, type DetailHandle } from "./Detail";
 import { AddForm, type AddFormHandle } from "./AddForm";
-import { IndeedJobButton } from "./IndeedJobButton";
-import { indeedPostingFromTab, type IndeedPosting } from "./indeedPosting";
 import type { PopupJob } from "./types";
 import { FOCUS } from "./ui";
 import { buildsDiffer, extensionBuild, type BuildIdentity } from "../version";
 import type { ReachabilityPush, VersionPush } from "../messages";
 import { VersionWarning } from "./VersionWarning";
 
-type Mode = "list" | "detail" | "add" | "add-indeed" | "settings";
+type Mode = "list" | "detail" | "add" | "settings";
 
 export function Popup() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PopupJob[]>([]);
   const [selIndex, setSelIndex] = useState(-1);
   const [mode, setMode] = useState<Mode>("list");
-  const [indeedPosting, setIndeedPosting] = useState<IndeedPosting | null>(null);
-  const addingJob = mode === "add" || mode === "add-indeed";
   const [current, setCurrent] = useState<PopupJob | null>(null);
   const [msg, setMsg] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const [titles, setTitles] = useState<string[]>([]);
@@ -157,7 +153,7 @@ export function Popup() {
     setQuery(raw);
     clearTimeout(searchTimer.current);
     // Typing a query leaves the add / settings panels — you're back to searching.
-    if (addingJob || mode === "settings") setMode("list");
+    if (mode === "add" || mode === "settings") setMode("list");
     const q = raw.trim();
     if (!q) {
       setResults([]);
@@ -212,7 +208,7 @@ export function Popup() {
   // The document listener is attached once while this ref-backed handler sees current
   // state. Chrome owns Escape; Backspace outside fields navigates within the popup.
   const goBack = () => {
-    if (addingJob) return closeAdd();
+    if (mode === "add") return closeAdd();
     if (mode === "settings") {
       setMode("list");
       searchRef.current?.focus();
@@ -243,7 +239,7 @@ export function Popup() {
 
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      if (addingJob) addRef.current?.submit();
+      if (mode === "add") addRef.current?.submit();
       else if (mode === "detail") detailRef.current?.submitOpenForm();
       return;
     }
@@ -360,7 +356,6 @@ export function Popup() {
     void noteTitles().then((t) => setTitles(t as string[]));
 
     chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
-      setIndeedPosting(indeedPostingFromTab(tab));
       try {
         session.current.host = tab?.url ? new URL(tab.url).hostname : "";
       } catch {
@@ -500,17 +495,6 @@ export function Popup() {
           {offline && msg.error ? "" : msg.text}
         </div>
 
-        {mode === "list" && indeedPosting && (
-          <IndeedJobButton
-            posting={indeedPosting}
-            onFound={onCreated}
-            onMissing={() => {
-              setMsg({ text: "", error: false });
-              setMode("add-indeed");
-            }}
-            showError={showError}
-          />
-        )}
         {mode === "list" && <Results jobs={results} selIndex={selIndex} onPick={onPick} />}
         {mode === "settings" && (
           <div className="mt-2.5 border-t border-popup-border-subtle">
@@ -532,11 +516,9 @@ export function Popup() {
             showError={showError}
           />
         )}
-        {addingJob && (
+        {mode === "add" && (
           <AddForm
-            key={mode}
             ref={addRef}
-            indeedPosting={mode === "add-indeed" ? (indeedPosting ?? undefined) : undefined}
             onCreated={onCreated}
             onCancel={closeAdd}
             showOk={showOk}

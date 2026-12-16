@@ -1,5 +1,7 @@
 // Pure DOM/text helpers depend only on keyword logic, avoiding engine/adapter cycles.
 import { type KeywordFinding, getPolicyRevision } from "./keywords.js";
+import { ICON } from "../icons.js";
+import { copy } from "./copy.js";
 
 // Null-safe text reader for a selector — used across sites when scraping detail.
 export function detailText(sel: string) {
@@ -32,7 +34,9 @@ const BLOCK_TAGS = new Set([
 export function elementToText(root: Element | null) {
   if (!root) return null;
   const clone = root.cloneNode(true) as Element;
-  clone.querySelectorAll('button, [role="button"]').forEach((el) => el.remove());
+  clone
+    .querySelectorAll('button, [role="button"], script, style, template')
+    .forEach((el) => el.remove());
   let out = "";
   const walk = (node: Node) => {
     for (const child of node.childNodes) {
@@ -110,6 +114,58 @@ export interface BannerContent {
   chips?: BannerChip[];
   findings?: KeywordFinding[];
   alerts?: string[];
+}
+
+export function renderDetailTools(
+  content: BannerContent,
+  place: (head: HTMLElement) => void,
+  readCopyText: () => string | null,
+) {
+  const signature = bannerSignature(content);
+  const existing = document.querySelector<HTMLElement>(".jh-detail-head");
+  if (existing?.dataset.jhSignature === signature) return;
+  existing?.remove();
+
+  const head = document.createElement("div");
+  head.className = "jh-detail-head";
+  head.dataset.jhSignature = signature;
+  placeBanner(content, head, { position: "append" });
+  head.appendChild(makeCopyButton(readCopyText));
+  place(head);
+}
+
+function makeCopyButton(readCopyText: () => string | null): HTMLElement {
+  const labelText = copy.detail.copyDescription;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "jh-banner-copy";
+  button.title = copy.detail.copyDetails;
+  button.innerHTML = `${ICON.copy}<span class="jh-banner-copy-label">${labelText}</span>`;
+  const label = button.querySelector(".jh-banner-copy-label")!;
+  let resetTimer: number | undefined;
+  const flash = (message: string) => {
+    label.textContent = message;
+    button.classList.add("jh-copy-flashing");
+    clearTimeout(resetTimer);
+    resetTimer = window.setTimeout(() => {
+      label.textContent = labelText;
+      button.classList.remove("jh-copy-flashing");
+    }, 1500);
+  };
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const text = readCopyText();
+    if (!text) {
+      flash(copy.detail.nothingToCopy);
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => flash(copy.detail.copied),
+      () => flash(copy.detail.copyFailed),
+    );
+  });
+  return button;
 }
 
 // Place before anchor or append inside it. Empty banners and missing anchors are no-ops.

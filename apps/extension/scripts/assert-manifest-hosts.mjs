@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Public-build guard: allow only the API origin and shipped LinkedIn/Gmail hosts.
+// Public-build guard: allow only the API origin and shipped adapter hosts.
 // Run against a checkout without the private adapter overlay; local hosts intentionally fail.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ const allowed = new Set([
   `${serverUrl}/api/*`,
   "https://www.linkedin.com/*",
   "https://mail.google.com/*",
+  "https://*.indeed.com/viewjob?*",
 ]);
 
 const hosts = manifest.host_permissions ?? [];

@@ -6,6 +6,16 @@ One version covers the whole product. The extension, the dashboard, and the serv
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-16
+
+### Added
+
+- Capture standalone Indeed postings and show the shared tracker controls, duplicate matches, and description tools on the job page.
+
+### Removed
+
+- Replace the Indeed popup save action with on-page capture.
+
 ## [2.3.0] - 2026-12-16
 
 ### Added

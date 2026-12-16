@@ -377,7 +377,20 @@ for (const script of contentScripts) {
   const navFilter: chrome.webNavigation.WebNavigationEventFilter = { url: [] };
   for (const match of script.matches ?? []) {
     try {
-      navFilter.url!.push({ hostEquals: new URL(match).hostname });
+      const { hostname, pathname } = new URL(match);
+      if (hostname.startsWith("*.")) {
+        // Chrome match patterns include both the base domain and its subdomains.
+        // A dot-prefixed suffix excludes unrelated domains with the same ending.
+        const path = pathname.includes("*")
+          ? { pathPrefix: pathname.split("*", 1)[0] }
+          : { pathEquals: pathname };
+        navFilter.url!.push(
+          { hostEquals: hostname.slice(2), ...path },
+          { hostSuffix: hostname.slice(1), ...path },
+        );
+      } else {
+        navFilter.url!.push({ hostEquals: hostname });
+      }
     } catch {
       // Ignore malformed optional adapter patterns rather than widening injection.
     }

@@ -11,6 +11,7 @@ export {
   bannerFingerprint,
   bannerSignature,
   placeBanner,
+  renderDetailTools,
 } from "./engine/dom.js";
 export { keywordFindings } from "./engine/keywords.js";
 
@@ -24,6 +25,7 @@ export const refreshStates = engine.refreshStates;
 export const isCompanyBlocked = engine.isCompanyBlocked;
 export const renderJob = engine.renderJob;
 export const toggleHidden = engine.toggleHidden;
+export const handleDetailShortcut = engine.handleDetailShortcut;
 export const injectDetailButtons = engine.injectDetailButtons;
 export const checkMatches = engine.checkMatches;
 export const closeMatchPopover = engine.closeMatchPopover;

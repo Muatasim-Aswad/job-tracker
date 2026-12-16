@@ -42,9 +42,11 @@ Switching updates requests and dashboard links, clears server-specific runtime c
 
 To customize the build default, copy `.env.example` to `.env`, set `VITE_SERVER_URL`, and rebuild. The extension never stores or sends the optional `X-API-Key`; use an unset `API_KEY` for direct local access or a trusted intermediary that injects it.
 
-## Save an Indeed job
+## Indeed job details
 
-On an Indeed `/viewjob?jk=…` page, open the popup and select **Save Indeed job**. The popup uses the posting key to open an existing job or prefill the add form. For a new job, confirm or enter the title, optionally add the company and description, and save. The stored link keeps the country host and posting key. Search results and click-through URLs are outside this workflow.
+Open a standalone Indeed `/viewjob?jk=…` posting. Job Tracker captures the visible job details and mounts the shared action bar under Indeed’s job actions. Use it to change status, star, hide, skip, open the dashboard, block the company, or review possible duplicates. The description provides keyword findings and **Copy Job Description**. The stored link keeps the country host and posting key, so previously tracked Indeed postings keep their history.
+
+The adapter records availability and application status from explicit evidence on the current posting. An applied label can advance the job to **Applied**. An expiration notice can close an already tracked listing. A missing Apply button, a recommendation, or a verification page provides no closure evidence. The adapter runs on standalone job details. Search results, application forms, and other Indeed pages stay outside its scope.
 
 ## LinkedIn Easy Apply form fill
 
@@ -82,7 +84,7 @@ LinkedIn’s current job header supplies availability evidence. The gray “Not 
 
 Open the popup with **Alt+J**; rebind or clear it at `chrome://extensions/shortcuts`. Type to search, then use the controls below.
 
-On an open LinkedIn job-detail view, press **Alt+H** to hide or unhide the current job, or **Alt+T** to move it forward to **To apply**. The shortcuts are inactive while an input, textarea, select, or editable region has focus. **Alt+H** changes only Job Tracker's hidden flag rather than invoking LinkedIn's dismiss action, while **Alt+T** does nothing when **To apply** is not a valid forward move.
+On an open LinkedIn or Indeed job-detail view, press **Alt+H** to hide or unhide the current job, or **Alt+T** to move it forward to **To apply**. The shortcuts stay inactive while an input, textarea, select, or editable region has focus. **Alt+H** changes Job Tracker’s hidden flag. **Alt+T** requires a valid forward move to **To apply**.
 
 Discovery cards expose one **Skip job** action instead of separate hide and site-dismiss actions. Before application, it records **Skipped** and invokes the site's native dismissal when available. Expanded job views expose both **Hide** and **Skip job**; Skip disappears once the job has reached **Applied** or any later or terminal state.
 
@@ -198,7 +200,7 @@ Rebuild with `pnpm run build:ext` and reload the extension. Registration needs n
 
 |  | Location | Tracked in the public repo? |
 | --- | --- | --- |
-| Built-in (LinkedIn, Gmail) | `src/adapters/builtin/**` + `src/adapters/builtin/hosts.json` | yes — shipped |
+| Built-in (LinkedIn, Gmail, Indeed) | `src/adapters/builtin/**` + `src/adapters/builtin/hosts.json` | yes — shipped |
 | Local (yours) | `src/adapters/local/<board>/adapter.ts` + `src/adapters/local/hosts.json` | no — gitignored |
 
 The engine doesn't care either way: `import.meta.glob` picks up whatever local adapters exist, or none on a clone where the folder is absent.
@@ -207,7 +209,7 @@ The engine doesn't care either way: `import.meta.glob` picks up whatever local a
 
 ## Source ownership
 
-Typed `copy.ts` records belong to the popup, engine, form-fill UI, and built-in LinkedIn adapters; application-level connection/preferences/build messages live at the source root. Complete message functions own count grammar and accessibility wording. Host-page matching vocabulary, selectors, protocol values, and user-authored content stay with their existing owners.
+Typed `copy.ts` records belong to the popup, engine, form-fill UI, and built-in LinkedIn adapters. Application-level connection, preferences, and build messages live at the source root. Complete message functions own count grammar and accessibility wording. Host-page matching vocabulary, selectors, protocol values, and user-authored content stay with their existing owners.
 
 - `content.ts` installs built-in and automatically discovered local adapters; `registry.ts` resolves their natural keys. Adapters own host selectors and extraction.
 - `engine/create.ts` composes the existing engine concerns. `scan.ts` owns mutation/navigation scheduling and card/detail dispatch; `capture.ts` owns listing deduplication and enrichment; `readModel.ts` owns cached state and event guards. Bars, matches, blocklist, and title rules retain their respective presentation and action responsibilities.

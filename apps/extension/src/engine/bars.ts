@@ -242,6 +242,36 @@ export function createBars(engine: Engine) {
     return engine.emit(jobId, engine.stateOf(jobId).hidden ? "unhidden" : "hidden");
   }
 
+  function handleDetailShortcut(event: KeyboardEvent, jobId: string | null) {
+    const key = event.key.toLowerCase();
+    if (
+      !jobId ||
+      event.defaultPrevented ||
+      event.repeat ||
+      !event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      (key !== "h" && key !== "t") ||
+      event
+        .composedPath()
+        .some(
+          (target) =>
+            target instanceof HTMLElement &&
+            (target.matches("input, textarea, select") || target.isContentEditable),
+        )
+    )
+      return;
+
+    const bar = document.querySelector<HTMLElement>(".jh-detail-actions[data-jh-job-id]");
+    if (bar?.dataset.jhJobId !== jobId) return;
+    if (key === "t" && !JobFunnel.canSet(engine.stateOf(jobId).status, "to_apply")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (key === "h") void toggleHidden(jobId);
+    else void engine.emit(jobId, "to_apply");
+  }
+
   // One Skip action owns both tracker state and the host site's optional dismissal.
   // Re-read cached state at click time so a stale visible control cannot skip a job
   // that has since entered the application funnel.
@@ -385,6 +415,7 @@ export function createBars(engine: Engine) {
     renderAll,
     flashError,
     toggleHidden,
+    handleDetailShortcut,
     skipJob,
     injectDetailButtons,
     injectButtons,
