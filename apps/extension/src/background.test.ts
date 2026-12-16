@@ -24,7 +24,7 @@ describe("content-script navigation recovery", () => {
       "URL",
       class extends PlatformURL {
         override get hostname() {
-          return super.hostname.replace("*", "%2A");
+          return super.hostname.replaceAll("*", "%2A");
         }
       },
     );
