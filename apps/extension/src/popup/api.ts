@@ -2,15 +2,22 @@ import { copy } from "./copy";
 // The extension origin fetches the API directly; content scripts use the CSP-safe worker proxy.
 import { API_BASE_URL, SERVER_URL, serverScope, initializeServerConfig } from "../config.js";
 import type { BridgeRequest } from "../messages.js";
-import type { ReminderCreate, NotificationItem } from "@job-tracker/shared/api";
+import type {
+  ListingCreate,
+  ListingUpsertResult,
+  ReminderCreate,
+  NotificationItem,
+} from "@job-tracker/shared/api";
+import type { PopupJob, PopupJobDetail, PopupListing } from "./types";
 
 export { API_BASE_URL as BASE_URL } from "../config.js";
 
-async function api(path: string, opts?: RequestInit) {
+async function api(path: string, opts?: RequestInit, allowNotFound = false) {
   await initializeServerConfig();
   const server = SERVER_URL;
   const res = await fetch(`${API_BASE_URL}${path}`, opts);
   if (server !== SERVER_URL) throw new Error(copy.api.serverChangedRetryThisAction);
+  if (allowNotFound && res.status === 404) return null;
   if (!res.ok) throw new Error(`${path} → ${res.status}`);
   const result = res.status === 204 ? null : await res.json();
   if (server !== SERVER_URL) throw new Error(copy.api.serverChangedRetryThisAction);
@@ -53,9 +60,7 @@ export const postEvents = (jobId: string, events: unknown[], ts?: string) =>
 
 export const noteTitles = () => api("/meta/note-titles").catch(() => []);
 
-// Manual listings mint a platform ID because no external natural key exists.
-// via=manual preserves provenance; the server creates the owning job.
-export const createListing = (body: unknown) =>
+export const createListing = (body: ListingCreate): Promise<ListingUpsertResult> =>
   api("/listings", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -63,7 +68,41 @@ export const createListing = (body: unknown) =>
   });
 
 // Full job record for attaching a comment to the latest status event.
-export const getJob = (jobId: string) => api(`/jobs/${jobId}`);
+export const getJob = (jobId: string, signal?: AbortSignal): Promise<PopupJobDetail> =>
+  api(`/jobs/${jobId}`, { signal });
+
+export async function getJobForListing(
+  jobId: string,
+  listing: PopupListing,
+  signal: AbortSignal,
+): Promise<PopupJob> {
+  const server = SERVER_URL;
+  const job = await getJob(jobId, signal);
+  if (server !== SERVER_URL) throw new Error(copy.api.serverChangedRetryThisAction);
+  const stored = job.listings?.find(
+    (item) => item.platform === listing.platform && item.platform_id === listing.platform_id,
+  );
+  return {
+    id: job.id,
+    title: job.title,
+    company: job.company,
+    status: job.status,
+    primary_listing: { ...listing, url: stored?.url || listing.url },
+  };
+}
+
+export async function findJobForListing(
+  { platform, platform_id, url }: PopupListing,
+  signal: AbortSignal,
+): Promise<PopupJob | null> {
+  const params = new URLSearchParams({ platform, platform_id });
+  const found: ListingUpsertResult | null = await api(
+    `/listings/lookup?${params}`,
+    { signal },
+    true,
+  );
+  return found ? getJobForListing(found.job_id, { platform, platform_id, url }, signal) : null;
+}
 
 export const createReminder = (body: ReminderCreate): Promise<NotificationItem> =>
   api("/notifications", {
