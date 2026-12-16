@@ -25,5 +25,4 @@ export interface PopupEvent {
 
 export interface PopupJobDetail extends PopupJob {
   events?: PopupEvent[];
-  listings?: PopupListing[];
 }

@@ -5,13 +5,14 @@ Job Tracker is a self-hosted personal tool. It has no third-party analytics, adv
 ## Browser permissions
 
 - **Site access for LinkedIn and Gmail** lets the content script identify supported job pages and LinkedIn job emails, add tracker controls, and capture a listing when applicable.
+- **Site access for Indeed** lets the content script add tracker controls and capture the visible posting on standalone job-detail pages across Indeed’s regional subdomains.
 - **Access to the configured server origin** lets the extension read and update your tracker. Optional HTTP(S) host patterns let you grant access to a server selected in Settings; they do not grant access to all hosts at installation. Connection testing sends only a health request to that address.
 - **Storage** keeps device preferences such as the server-address override, theme, and form-fill summary expansion.
-- **Active tab** lets the popup derive a suggested company search and read the URL and title of a standalone Indeed posting. Selecting **Save Indeed job** sends the posting key to your tracker to check for an existing job. Saving a new listing sends the cleaned posting URL and the fields you confirm.
+- **Active tab** lets the popup derive a suggested company search from the page you opened it on.
 - **Scripting** and **web navigation** restore the controls after supported sites replace a page during in-app navigation.
 - **Alarms** periodically check whether your configured server is reachable.
 
-The extension reads supported pages' visible job-card and job-detail content. For LinkedIn captures this can include the platform listing ID and URL, external application URL, title, company and company URL, location, workplace/apply type, salary, posting date, fit indicators, and job-description text. On Gmail, it inspects rendered content in the browser to recognize supported LinkedIn job messages and extract the structured job and action data needed by the tracker. It does not send or store the email body as a job description. Manually entered jobs and notes contain exactly what you submit.
+The extension reads supported pages' visible job-card and job-detail content. A LinkedIn or Indeed listing capture can contain the posting ID and URL, external application URL, title, company and company URL, location, apply type, salary, posting date, and job description. LinkedIn can also capture workplace and fit indicators. On Gmail, it inspects rendered content in the browser to recognize supported LinkedIn job messages and extract the structured job and action data needed by the tracker. It does not send or store the email body as a job description. Manually entered jobs and notes contain exactly what you submit.
 
 On LinkedIn Easy Apply, the extension reads visible question prompts, section and help text, supported control characteristics, option labels, and whether a control is already non-empty. Resolution requests do not contain the control's current value. A value is sent only after a trusted user change settles, after you explicitly choose **Remember existing**, or as a value-free clear. Verified Answers returned for filling exist in the page's runtime memory and in the form control they fill, but are not saved to browser storage. The summary expanded/collapsed Boolean is browser-local; the on/off switch is stored on the configured server.
 

@@ -72,6 +72,7 @@ const expectedHosts = new Set([
   "http://localhost:3456/api/*",
   "https://www.linkedin.com/*",
   "https://mail.google.com/*",
+  "https://*.indeed.com/viewjob?*",
 ]);
 const actualHosts = new Set(manifest.host_permissions ?? []);
 if (manifest.version !== version) throw new Error(`manifest version is ${manifest.version}, expected ${version}`);

@@ -4,29 +4,25 @@ import type { ListingRecord } from "../../../messages";
 import {
   type BannerChip,
   autoEmit,
-  bannerSignature,
   captureListingOnce,
   checkMatches,
   closeMatchPopover,
   detailText,
   elementToText,
-  emit,
+  handleDetailShortcut,
   injectDetailButtons,
   isCompanyBlocked,
   keywordFindings,
   markListingClosed,
-  placeBanner,
   refreshStates,
+  renderDetailTools,
   renderJob,
   stateOf,
-  toggleHidden,
   toNaturalKey,
 } from "../../../engine.js";
-import { JobFunnel } from "@job-tracker/shared/funnel";
 import { postedFromExact, postedFromRelative } from "../../posted.js";
 import { platformMeta } from "@job-tracker/shared/platforms";
 import { fmtSpan } from "@job-tracker/shared/time";
-import { ICON } from "../../../icons.js";
 import { LINKEDIN_PREFIX, linkedinJobId, linkedinRenderKey } from "./identity.js";
 import { type Workplace, parseWorkplace, subtitlePlace, tagCardLocation } from "./location.js";
 
@@ -110,25 +106,6 @@ function currentDetailId(): string | null {
   if (key) return key;
   const q = new URLSearchParams(location.search).get("currentJobId");
   return q ? PREFIX + q : null;
-}
-
-// Detail shortcuts are deliberate view actions, not site-wide hotkeys. A current
-// LinkedIn id and its matching injected detail bar must both exist before the
-// adapter consumes a chord. Editable controls keep Alt+letter for the host/browser.
-function isEditableShortcutTarget(event: KeyboardEvent): boolean {
-  return event
-    .composedPath()
-    .some(
-      (target) =>
-        target instanceof HTMLElement &&
-        (target.matches("input, textarea, select") || target.isContentEditable),
-    );
-}
-
-function currentShortcutJobId(): string | null {
-  const jobId = currentDetailId();
-  const bar = document.querySelector<HTMLElement>(".jh-detail-actions[data-jh-job-id]");
-  return jobId && bar?.dataset.jhJobId === jobId ? jobId : null;
 }
 
 // ── Detail DOM resolution (three layouts) ────────────────────────────────────
@@ -442,61 +419,11 @@ function renderDetailHead(detail: HTMLElement) {
     });
   }
 
-  // Include scraped content in deduplication because analytics and descriptions arrive separately.
-  // Preserve transient Copied feedback when the scrape is unchanged.
-  const content = { chips, findings, alerts };
-  const signature = bannerSignature(content);
-  const existing = document.querySelector(".jh-detail-head") as HTMLElement | null;
-  if (existing) {
-    if (existing.dataset.jhSignature === signature) return;
-    existing.remove();
-  }
-  const head = document.createElement("div");
-  head.className = "jh-detail-head";
-  head.dataset.jhSignature = signature;
-  placeBanner(content, head, { position: "append" });
-
-  head.appendChild(makeCopyButton());
-
-  // Each layout supplies a top-card slot, with the description as fallback.
-  detailLayout().placeHead(head, detail);
-}
-
-// Re-read the live detail at click time so SPA updates reach the clipboard.
-// Report clipboard failure distinctly from success.
-const COPY_LABEL = copy.web.copyJobDescription;
-function makeCopyButton(): HTMLElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "jh-banner-copy";
-  btn.title = copy.web.copyTheJobTitleCompanyLinkAndDescription;
-  btn.innerHTML = `${ICON.copy}<span class="jh-banner-copy-label">${COPY_LABEL}</span>`;
-  const label = btn.querySelector(".jh-banner-copy-label") as HTMLElement;
-  let resetTimer: number | undefined;
-  // Keep confirmation visible for keyboard clicks and after hover ends; the resting button is icon-only.
-  const flash = (msg: string) => {
-    label.textContent = msg;
-    btn.classList.add("jh-copy-flashing");
-    if (resetTimer) clearTimeout(resetTimer);
-    resetTimer = window.setTimeout(() => {
-      label.textContent = COPY_LABEL;
-      btn.classList.remove("jh-copy-flashing");
-    }, 1500);
-  };
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const text = buildCopyText();
-    if (!text) {
-      flash(copy.web.nothingToCopy);
-      return;
-    }
-    navigator.clipboard.writeText(text).then(
-      () => flash(copy.web.copied),
-      () => flash(copy.web.copyFailed),
-    );
-  });
-  return btn;
+  renderDetailTools(
+    { chips, findings, alerts },
+    (head) => detailLayout().placeHead(head, detail),
+    buildCopyText,
+  );
 }
 
 // The clipboard payload, from the live detail pane. Null when the JD is gone, so the
@@ -747,27 +674,7 @@ export const linkedinAdapter: Adapter = {
     id.startsWith(PREFIX) ? { platform: "linkedin", platform_id: id.slice(PREFIX.length) } : null,
   // Whole-site injection supports feed-to-jobs SPA transitions; activeOn limits actual scans.
   activeOn: (path) => path.startsWith("/jobs") || path.startsWith("/comm/jobs"),
-  onKeyDown(event) {
-    const key = event.key.toLowerCase();
-    if (
-      event.defaultPrevented ||
-      event.repeat ||
-      !event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      (key !== "h" && key !== "t") ||
-      isEditableShortcutTarget(event)
-    )
-      return;
-    const jobId = currentShortcutJobId();
-    if (!jobId) return;
-    if (key === "t" && !JobFunnel.canSet(stateOf(jobId).status, "to_apply")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (key === "h") void toggleHidden(jobId);
-    else void emit(jobId, "to_apply");
-  },
+  onKeyDown: (event) => handleDetailShortcut(event, currentDetailId()),
   cardBodySelector: SEL.cardBody,
   scanDetail() {
     const jobId = currentDetailId();
@@ -807,7 +714,7 @@ export const linkedinAdapter: Adapter = {
   },
   capture() {
     if (listingUnavailable()) return;
-    captureListingOnce(currentDetailId(), captureDetail);
+    void captureListingOnce(currentDetailId(), captureDetail);
   },
   isAppliedCard(card) {
     // Layout C states this in a bare <p> with no class, sharing its slot with

@@ -54,14 +54,14 @@ describe("captureListingOnce", () => {
     "skips an incomplete detail description %s",
     (description) => {
       const { bridge, capture } = makeCapture();
-      capture.captureListingOnce("LI-1", () => record({ meta: { description } }));
+      void capture.captureListingOnce("LI-1", () => record({ meta: { description } }));
       expect(bridge).not.toHaveBeenCalled();
     },
   );
 
   it("marks a complete detail capture explicitly without supplying a timestamp", () => {
     const { bridge, capture } = makeCapture();
-    capture.captureListingOnce("LI-1", () => record());
+    void capture.captureListingOnce("LI-1", () => record());
     expect(bridge).toHaveBeenCalledWith({
       type: "listing",
       payload: { ...record(), capture_kind: "detail" },
@@ -71,7 +71,7 @@ describe("captureListingOnce", () => {
   // Refresh duplicate evidence after the description capture lands.
   it("re-asks for duplicates once the captured JD has landed", async () => {
     const { refreshMatches, capture } = makeCapture();
-    capture.captureListingOnce("LI-1", () => record());
+    void capture.captureListingOnce("LI-1", () => record());
     await vi.waitFor(() => expect(refreshMatches).toHaveBeenCalledWith("LI-1"));
   });
 
@@ -81,7 +81,7 @@ describe("captureListingOnce", () => {
       error: "offline",
     }));
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    capture.captureListingOnce("LI-1", () => record());
+    void capture.captureListingOnce("LI-1", () => record());
     await vi.waitFor(() => expect(bridge).toHaveBeenCalled());
     expect(refreshMatches).not.toHaveBeenCalled();
   });
@@ -159,7 +159,7 @@ describe("availability recapture", () => {
   it("captures repeated availability changes without duplicating identical observations", async () => {
     const { bridge, capture } = makeCapture();
     const observe = (availability: "open" | "unavailable") =>
-      capture.captureListingOnce("LI-1", () => record({ availability }));
+      void capture.captureListingOnce("LI-1", () => record({ availability }));
     observe("unavailable");
     observe("unavailable");
     observe("open");
@@ -171,7 +171,7 @@ describe("availability recapture", () => {
     const { bridge, capture } = makeCapture(async () => ({ ok: false, error: "offline" }));
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const observe = () =>
-      capture.captureListingOnce("LI-1", () => record({ availability: "unavailable" }));
+      void capture.captureListingOnce("LI-1", () => record({ availability: "unavailable" }));
     observe();
     await vi.waitFor(() => expect(bridge).toHaveResolved());
     observe();

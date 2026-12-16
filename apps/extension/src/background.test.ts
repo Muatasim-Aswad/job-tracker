@@ -31,7 +31,11 @@ describe("content-script navigation recovery", () => {
       );
     const contentScripts = [
       {
-        matches: ["https://www.linkedin.com/*", "https://mail.google.com/*"],
+        matches: [
+          "https://www.linkedin.com/*",
+          "https://mail.google.com/*",
+          "https://*.indeed.com/viewjob?*",
+        ],
         js: ["top-content.js"],
       },
       {
@@ -78,7 +82,12 @@ describe("content-script navigation recovery", () => {
     expect(committed).toHaveLength(2);
     expect(historyUpdated).toHaveLength(2);
     expect(committed.map((entry) => entry.filter.url)).toEqual([
-      [{ hostEquals: "www.linkedin.com" }, { hostEquals: "mail.google.com" }],
+      [
+        { hostEquals: "www.linkedin.com" },
+        { hostEquals: "mail.google.com" },
+        { hostEquals: "indeed.com", pathEquals: "/viewjob" },
+        { hostSuffix: ".indeed.com", pathEquals: "/viewjob" },
+      ],
       [{ hostEquals: "www.linkedin.com" }],
     ]);
 

@@ -77,13 +77,13 @@ export function createCapture(engine: Engine) {
       availability: availability ?? previous?.availability ?? null,
     };
     capturedListings.set(jobId, captured);
-    void engine
+    return engine
       .bridge({ type: "listing", payload: { ...rec, capture_kind: "detail" } })
       .then((resp) => {
         if (!resp.ok) {
           console.warn(`[job-tracker] listing capture failed for ${jobId}:`, resp.error);
           if (capturedListings.get(jobId) === captured) capturedListings.delete(jobId);
-          return;
+          return false;
         }
         if (rec.availability === "open" && capturedListings.get(jobId) === captured) {
           engine.unmarkEmitted(`${jobId}:closed`);
@@ -91,6 +91,7 @@ export function createCapture(engine: Engine) {
         // This is the moment the JD reaches the server, which is what the duplicate
         // popover scores its rows against — see refreshMatches.
         void engine.refreshMatches(jobId);
+        return true;
       });
   }
 

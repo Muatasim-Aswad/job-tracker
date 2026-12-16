@@ -23,7 +23,7 @@ You decide whether the suggestion is correct. Confirming a match consolidates th
 The browser extension reduces repeated entry on supported sources:
 
 - Opening a supported LinkedIn job detail can capture its listing information, including an external application destination when LinkedIn exposes one, and record that it was seen.
-- On a standalone Indeed posting, open the popup and choose **Save Indeed job**. It opens the tracked job if the posting is already saved. For a new posting, review the suggested title, add the company and description if you have them, and save.
+- Opening a standalone Indeed posting captures its visible job details and records that it was seen. The posting’s action bar provides status, star, hide, skip, dashboard, block, and duplicate-matching controls. The description has keyword findings and a copy button.
 - Applying on LinkedIn can advance the tracked job when the extension detects reliable evidence of the application.
 - LinkedIn's Applied page can import historical applications.
 - Supported LinkedIn job emails in Gmail can record a rejection using the email timestamp.

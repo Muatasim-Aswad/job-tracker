@@ -39,6 +39,7 @@ export interface Engine {
   renderAll: () => void;
   flashError: (jobId: string) => void;
   toggleHidden: (jobId: string) => Promise<JobState | null>;
+  handleDetailShortcut: (event: KeyboardEvent, jobId: string | null) => void;
   flagCard: (card: HTMLElement) => void;
   loadHideMode: (cb?: () => void) => void;
   injectButtons: (card: HTMLElement, adapter: Adapter) => void;
@@ -65,7 +66,7 @@ export interface Engine {
   captureListingOnce: (
     jobId: string | null,
     buildRecord: (id: string) => ListingRecord | null,
-  ) => void;
+  ) => Promise<boolean> | undefined;
   captureCards: (cards: HTMLElement[]) => void;
   captureCardFromAction: (card: HTMLElement) => void;
   markListingClosed: (jobId: string, message?: string) => Promise<void>;
