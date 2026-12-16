@@ -17,6 +17,7 @@ const REGISTRY: Record<string, PlatformMeta> = {
     buildUrl: (id) => `https://www.linkedin.com/jobs/view/${id}/`,
     directLink: true,
   },
+  indeed: { label: "Indeed" },
   manual: { label: "Manual" },
 };
 

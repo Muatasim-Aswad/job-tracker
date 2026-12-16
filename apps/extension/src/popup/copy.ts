@@ -23,6 +23,11 @@ export const copy = {
     jobDescription: "Job description",
     pasteTheJDOptional: "Paste the JD (optional)",
     addJob: "Add job",
+    saveIndeedJob: "Save Indeed job",
+    checkingIndeedJob: "Checking for this job…",
+    indeedLookupFailed:
+      "Couldn't check for this Indeed job. Check the tracker connection and try again.",
+    indeedTitleRequired: "Enter the Indeed job title.",
     cancel: "Cancel",
     giveTheJobAtLeastATitleOrA: "Give the job at least a title or a company.",
     couldnTAddTheJobIsTheTrackerRunning: "Couldn't add the job — is the tracker running?",

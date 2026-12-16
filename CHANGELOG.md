@@ -6,6 +6,12 @@ One version covers the whole product. The extension, the dashboard, and the serv
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-16
+
+### Added
+
+- Save or reopen a standalone Indeed posting directly from the extension popup.
+
 ## [2.2.0] - 2026-12-15
 
 ### Added

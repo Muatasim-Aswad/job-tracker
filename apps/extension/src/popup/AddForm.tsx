@@ -1,16 +1,16 @@
 import { copy } from "./copy";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { createListing } from "./api.js";
+import { createListing, getJobForListing } from "./api.js";
+import type { IndeedPosting } from "./indeedPosting";
 import type { PopupJob } from "./types";
 import { BUTTON, FOCUS, INPUT, PRIMARY_BUTTON } from "./ui";
-
-// Create a manual listing and open its detail for status and notes.
 
 export interface AddFormHandle {
   submit: () => void;
 }
 
 interface AddFormProps {
+  indeedPosting?: IndeedPosting;
   onCreated: (job: PopupJob) => void;
   onCancel: () => void;
   showOk: () => void;
@@ -18,61 +18,72 @@ interface AddFormProps {
 }
 
 export const AddForm = forwardRef<AddFormHandle, AddFormProps>(function AddForm(
-  { onCreated, onCancel, showOk, showError },
+  { indeedPosting, onCreated, onCancel, showOk, showError },
   ref,
 ) {
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(indeedPosting?.suggestedTitle ?? "");
   const [company, setCompany] = useState("");
-  const [url, setUrl] = useState("");
+  const [manualUrl, setManualUrl] = useState("");
+  const url = indeedPosting?.url ?? manualUrl;
   const [desc, setDesc] = useState("");
   const [saving, setSaving] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
     titleRef.current?.focus();
+    return () => pending.current?.abort();
   }, []);
 
   async function save() {
+    if (pending.current) return;
     const t = title.trim();
     const c = company.trim();
+    if (indeedPosting && !t) {
+      showError(copy.addForm.indeedTitleRequired);
+      return;
+    }
     if (!t && !c) {
       showError(copy.addForm.giveTheJobAtLeastATitleOrA);
       return;
     }
-    if (saving) return;
+    const request = new AbortController();
+    pending.current = request;
     setSaving(true);
-    const platformId = crypto.randomUUID();
+    const listing = {
+      platform: indeedPosting?.platform ?? "manual",
+      platform_id: indeedPosting?.platform_id ?? crypto.randomUUID(),
+      url: url.trim() || undefined,
+    };
     try {
       const res = await createListing({
-        platform: "manual",
+        ...listing,
         capture_kind: "partial",
-        platform_id: platformId,
         via: "manual",
         title: t || undefined,
         company: c || undefined,
-        url: url.trim() || undefined,
-        // Manual listings are off-platform; only captured applications can be easy_apply.
-        apply_type: "external",
+        apply_type: indeedPosting ? undefined : "external",
         // meta.description is the JD, rendered as prose in the app like a capture.
         meta: desc.trim() ? { description: desc.trim() } : undefined,
       });
-      // Land on the fresh job so status and notes are reachable. The detail view reads
-      // only title/company/status + primary_listing, so this minimal summary suffices.
-      onCreated({
-        id: res.job_id,
-        title: t || null,
-        company: c || null,
-        status: "new",
-        primary_listing: {
-          platform: "manual",
-          platform_id: platformId,
-          url: url.trim() || null,
-        },
-      });
+      if (request.signal.aborted) return;
+      const job = indeedPosting
+        ? await getJobForListing(res.job_id, listing, request.signal)
+        : {
+            id: res.job_id,
+            title: t || null,
+            company: c || null,
+            status: "new",
+            primary_listing: listing,
+          };
+      if (request.signal.aborted) return;
+      onCreated(job);
       showOk();
     } catch {
-      showError(copy.addForm.couldnTAddTheJobIsTheTrackerRunning);
-      setSaving(false);
+      if (!request.signal.aborted) showError(copy.addForm.couldnTAddTheJobIsTheTrackerRunning);
+    } finally {
+      pending.current = null;
+      if (!request.signal.aborted) setSaving(false);
     }
   }
 
@@ -110,7 +121,8 @@ export const AddForm = forwardRef<AddFormHandle, AddFormProps>(function AddForm(
           type="url"
           placeholder={copy.addForm.httpsOptional}
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          readOnly={!!indeedPosting}
+          onChange={(e) => setManualUrl(e.target.value)}
         />
       </div>
       <div className="mb-2">
@@ -131,7 +143,7 @@ export const AddForm = forwardRef<AddFormHandle, AddFormProps>(function AddForm(
           disabled={saving}
           onClick={() => void save()}
         >
-          {copy.addForm.addJob}
+          {indeedPosting ? copy.addForm.saveIndeedJob : copy.addForm.addJob}
         </button>
         <button className={BUTTON + " " + FOCUS} onClick={onCancel}>
           {copy.addForm.cancel}

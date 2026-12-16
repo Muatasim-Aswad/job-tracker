@@ -42,6 +42,10 @@ Switching updates requests and dashboard links, clears server-specific runtime c
 
 To customize the build default, copy `.env.example` to `.env`, set `VITE_SERVER_URL`, and rebuild. The extension never stores or sends the optional `X-API-Key`; use an unset `API_KEY` for direct local access or a trusted intermediary that injects it.
 
+## Save an Indeed job
+
+On an Indeed `/viewjob?jk=…` page, open the popup and select **Save Indeed job**. The popup uses the posting key to open an existing job or prefill the add form. For a new job, confirm or enter the title, optionally add the company and description, and save. The stored link keeps the country host and posting key. Search results and click-through URLs are outside this workflow.
+
 ## LinkedIn Easy Apply form fill
 
 The **Settings → LinkedIn Easy Apply Forms** switch defaults to on. Turning it off removes markers and the panel and cancels pending scans, unsent captures, and suggestion lookups; already-issued saves may finish. The switch is stored on the configured server; the summary expanded/collapsed Boolean remains in browser-local storage. Scanning waits for shared settings to load. Question and answer values stay in runtime memory. The summary preference survives rerenders; steps without field status have no panel.
