@@ -377,16 +377,18 @@ for (const script of contentScripts) {
   const navFilter: chrome.webNavigation.WebNavigationEventFilter = { url: [] };
   for (const match of script.matches ?? []) {
     try {
-      const { hostname, pathname } = new URL(match);
-      if (hostname.startsWith("*.")) {
+      // Parse the wildcard as extension syntax before URL can escape it as %2A.
+      const wildcard = /^https?:\/\/\*\./.test(match);
+      const { hostname, pathname } = new URL(wildcard ? match.replace("://*.", "://") : match);
+      if (wildcard) {
         // Chrome match patterns include both the base domain and its subdomains.
         // A dot-prefixed suffix excludes unrelated domains with the same ending.
         const path = pathname.includes("*")
           ? { pathPrefix: pathname.split("*", 1)[0] }
           : { pathEquals: pathname };
         navFilter.url!.push(
-          { hostEquals: hostname.slice(2), ...path },
-          { hostSuffix: hostname.slice(1), ...path },
+          { hostEquals: hostname, ...path },
+          { hostSuffix: `.${hostname}`, ...path },
         );
       } else {
         navFilter.url!.push({ hostEquals: hostname });
