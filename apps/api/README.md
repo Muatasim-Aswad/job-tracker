@@ -92,6 +92,51 @@ Listings in `GET /api/jobs/{job_id}` expose `captured_at` (first capture of any 
 
 Both capture timestamps use server UTC time and are not caller-supplied fields. `updated_at` records broader listing changes, while `availability_observed_at` records availability evidence only. Uncaptured stubs have null capture timestamps. Existing listings retain their original `captured_at` and start with null `last_detail_captured_at` until a marked detail capture; older clients without the marker cannot advance it. The former `last_captured_at` database column is retained without further updates for additive migration compatibility; its values are neither exposed nor copied into the detail timestamp. The migration preserves existing data and is safe to rerun.
 
+### Save one US posting from a feed
+
+You can use the listing endpoint without installing an extension. For example, this Python 3 script reads ten openings from the free daily US feed from The [Jobs API](https://thejobsapi.com/). It needs no provider key. The public request has no tracker data. Only the selected posting goes to your local server.
+
+Run it with a local tracker on port 3456 and no API key. Review the employer link before saving. Press Enter to cancel.
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+feed = "https://api.thejobsapi.com/v1/demo/jobs?limit=10"
+with urlopen(feed, timeout=15) as response:
+    jobs = json.load(response)["jobs"]
+
+choices = {}
+for job in jobs:
+    if job["status"] != "active" or not (job.get("url") or "").startswith("https://"):
+        continue
+    key = str(job["id"])
+    choices[key] = job
+    print(key, job["organization"], job["title"], job["url"], sep=" | ")
+
+selected = input("Posting ID to save (Enter to cancel): ").strip()
+if selected:
+    if selected not in choices:
+        raise SystemExit("Choose an ID from the displayed results.")
+    job = choices[selected]
+    description = (job.get("description_text") or "").strip()
+    listing = {
+        "platform": "thejobsapi",
+        "platform_id": selected,
+        "url": job["url"],
+        "company": job["organization"],
+        "title": job["title"],
+        "capture_kind": "detail" if description and job["title"].strip() else "partial",
+        "meta": {"description": description} if description else {},
+    }
+    request = Request("http://127.0.0.1:3456/api/listings", data=json.dumps(listing).encode(),
+                      headers={"Content-Type": "application/json"})
+    with urlopen(request, timeout=10) as response:
+        print("Saved job", json.load(response)["job_id"])
+```
+
+The provider ID stays the same when you capture that posting again. The tracker updates the existing listing. A daily feed is only a subset of openings, so a missing posting tomorrow tells you nothing about whether it closed.
+
 ### Primary listing
 
 `GET /api/jobs/{job_id}` returns `primary_listing_id`, referencing an entry in its existing `listings` array, or null when there are no listings. `GET /api/jobs` retains its compact `primary_listing` object (`listing_id`, `platform`, `platform_id`, `url`, `apply_url`), or null when there are no listings, so cards need no detail fetch. Both select the same listing using the [architecture ranking](../../docs/ARCHITECTURE.md#domain-model). The preference is computed on every read, including after captures, closure changes, deletions, relinks, and merges; it has no stored override or write endpoint.
