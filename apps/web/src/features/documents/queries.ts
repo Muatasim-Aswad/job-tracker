@@ -38,3 +38,35 @@ export function useDeleteDocument() {
     onSuccess: (_void, { jobId }) => qc.invalidateQueries({ queryKey: jobKey(jobId) }),
   });
 }
+
+function encodeFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () =>
+      resolve(
+        typeof reader.result === "string"
+          ? reader.result.slice(reader.result.indexOf(",") + 1)
+          : "",
+      );
+    reader.readAsDataURL(file);
+  });
+}
+
+export function useUploadFiles() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ jobId, files }: { jobId: string; files: File[] }) => {
+      const failed: File[] = [];
+      for (const file of files) {
+        try {
+          await api.uploadFile(jobId, { filename: file.name, data: await encodeFile(file) });
+        } catch {
+          failed.push(file);
+        }
+      }
+      return failed;
+    },
+    onSuccess: (_failed, { jobId }) => qc.invalidateQueries({ queryKey: jobKey(jobId) }),
+  });
+}

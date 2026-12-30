@@ -1,3 +1,4 @@
+import { Attachments } from "./Attachments";
 import { copy } from "./copy";
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -196,6 +197,15 @@ function DocumentCard({ jobId, doc }: { jobId: string; doc: JobDocument }) {
           copy.documents.added(fmtDate(doc.created_at)),
         ]}
       />
+      {doc.filename && (
+        <a
+          className="break-words text-sm underline"
+          href={`/api/documents/${doc.id}/file`}
+          download
+        >
+          {doc.filename}
+        </a>
+      )}
       {content && (
         <ExpandableText text={content} className="text-prose leading-relaxed text-ink-soft" />
       )}
@@ -250,6 +260,7 @@ export function Documents({
       disclosure={disclosure}
     >
       <div className="flex flex-col gap-2">
+        <Attachments key={jobId} jobId={jobId} />
         {adding && (
           <div
             className="flex flex-col gap-2 rounded border border-line bg-surface p-3"

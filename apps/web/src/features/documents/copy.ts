@@ -1,6 +1,13 @@
 export const copy = {
   addActions: { documents: "Add document", cancelDocuments: "Cancel adding document" },
   documents: {
+    attachFiles: "Attach files (up to 5 MiB each)",
+    upload: "Upload selected files",
+    uploading: "Uploading…",
+    fileStorage:
+      "Files are saved in the tracker database, including its backups and any configured sync.",
+    fileSize: "Choose nonempty files up to 5 MiB each.",
+    failedFiles: "Some uploads failed. Only the files that failed are selected for retry.",
     documentType: "Document type",
     requestedByTheEmployer: "Requested by the employer",
     provided: "provided",

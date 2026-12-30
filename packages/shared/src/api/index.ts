@@ -56,6 +56,7 @@ export type JobEvent = Read<Schemas["Event-Output"]>;
 export type EventItem = Schemas["EventItem"];
 
 export type JobDocument = Read<Schemas["Document"]>;
+export type FileUpload = Schemas["FileUpload"];
 export type DocumentCreate = Schemas["DocumentCreate"];
 export type DocumentUpdate = Schemas["DocumentUpdate"];
 

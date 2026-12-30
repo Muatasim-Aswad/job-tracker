@@ -519,6 +519,12 @@ _DATA_MIGRATIONS: tuple[tuple[str, DataMigration], ...] = (
     ("create_notifications_v1", _create_notifications),
     ("create_notification_push_subscriptions_v1", _create_push_subscriptions),
     ("add_notification_alert_suppression_v1", _add_notification_alert_suppression),
+    (
+        "create_document_files_v1",
+        "CREATE TABLE IF NOT EXISTS document_files ("
+        "document_id INTEGER PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE, "
+        "filename TEXT NOT NULL, data BLOB NOT NULL)",
+    ),
 )
 
 

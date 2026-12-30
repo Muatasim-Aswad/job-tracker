@@ -5,6 +5,18 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from app.shared.enums import DocumentType
 
 
+class FileUpload(BaseModel):
+    filename: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=240, pattern=r"^[^/\\\x00-\x1f\x7f]+$"
+        ),
+    ]
+    data: Annotated[
+        str, StringConstraints(min_length=1, max_length=4 * ((5 * 1024 * 1024 + 2) // 3))
+    ]
+
+
 class DocumentCreate(BaseModel):
     operation_key: (
         Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r"\S")] | None

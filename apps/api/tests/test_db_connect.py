@@ -405,6 +405,7 @@ def test_release_baseline_keeps_pre_release_migrations_folded() -> None:
         "create_notifications_v1",
         "create_notification_push_subscriptions_v1",
         "add_notification_alert_suppression_v1",
+        "create_document_files_v1",
     )
 
 
@@ -415,6 +416,7 @@ def test_fresh_database_records_append_only_migration_keys(conn: sqlite3.Connect
         ("capture_clear_operation_v1",),
         ("create_application_workflows_v1",),
         ("create_document_creations_v1",),
+        ("create_document_files_v1",),
         ("create_document_operations_v1",),
         ("create_event_operations_v1",),
         ("create_form_fill_foundation_v1",),
@@ -469,6 +471,7 @@ def test_legacy_database_opens_under_the_baseline_without_data_loss(
         "classify_legacy_automatic_closures",
         "create_application_workflows_v1",
         "create_document_creations_v1",
+        "create_document_files_v1",
         "create_document_operations_v1",
         "create_event_operations_v1",
         "create_form_fill_foundation_v1",
