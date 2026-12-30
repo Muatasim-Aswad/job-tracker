@@ -1,3 +1,4 @@
+import { permissionOrigin } from "./serverPermission";
 import { copy } from "./copy";
 export const SERVER_URL_KEY = "serverUrl";
 export const DEFAULT_SERVER_URL = normalizeServerUrl(
@@ -79,7 +80,8 @@ export async function saveServerUrl(value: string): Promise<void> {
 
 export async function connectServer(value: string, save: boolean): Promise<string> {
   const url = normalizeServerUrl(value);
-  const allowed = await chrome.permissions.request({ origins: [`${url}/*`] });
+  const origin = permissionOrigin(url, import.meta.env.FIREFOX);
+  const allowed = await chrome.permissions.request({ origins: [`${origin}/*`] });
   if (!allowed) throw new Error(copy.config.serverAccessWasNotGrantedYourCurrentServerIs);
   await testServerConnection(url);
   if (save) await saveServerUrl(url);

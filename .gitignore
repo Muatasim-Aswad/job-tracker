@@ -1,6 +1,7 @@
 # JavaScript and build output
 node_modules/
 dist/
+apps/extension/dist-firefox/
 BUILD_INFO.json
 
 # Local environment files

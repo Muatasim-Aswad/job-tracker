@@ -9,7 +9,7 @@ Each supported site is a small **adapter**. Built-in ones (LinkedIn, and LinkedI
 ## Requirements
 
 - Complete the [project requirements and setup](../../docs/DEPLOYMENT.md).
-- A Chromium browser (Chrome / Edge / Brave).
+- A Chromium browser (Chrome / Edge / Brave) or Firefox for the experimental source build.
 - A running Job Tracker server (default `http://localhost:3456`).
 
 ## Build & load
@@ -24,7 +24,19 @@ Then in the browser: `chrome://extensions` → enable **Developer mode** → **L
 
 For a versioned release ZIP, follow the [extension loading procedure](../../docs/DEPLOYMENT.md#load-the-extension). Keep its version matched to the installed server artifact.
 
-> The loaded artifact is always `dist/`, never the raw source. The build (Vite + [`@crxjs/vite-plugin`](https://crxjs.dev)) bundles the content script, service worker, and popup, and generates the MV3 `manifest.json`.
+> Load the built directory for your browser, never the raw source. The build (Vite + [`@crxjs/vite-plugin`](https://crxjs.dev)) bundles the content script, service worker, and popup, and generates the MV3 `manifest.json`.
+
+### Firefox (temporary build)
+
+From the repository root, run:
+
+```bash
+EXTENSION_BROWSER=firefox pnpm --filter job-tracker-extension exec vp build
+```
+
+In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `apps/extension/dist-firefox/manifest.json`. Reload after rebuilding. Firefox removes temporary extensions on restart. This build uses a background module instead of Chromium's service worker. It does not produce a signed release.
+
+Set **Settings → Server** as usual. [Firefox match patterns](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Match_patterns) grant access to the selected host across ports. Requests still go to the configured port. Check the extension's site permissions if capture doesn't run.
 
 ### Versioning
 

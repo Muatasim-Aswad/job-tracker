@@ -6,7 +6,7 @@ Job Tracker is a self-hosted personal tool. It has no third-party analytics, adv
 
 - **Site access for LinkedIn and Gmail** lets the content script identify supported job pages and LinkedIn job emails, add tracker controls, and capture a listing when applicable.
 - **Site access for Indeed** lets the content script add tracker controls and capture the visible posting on standalone job-detail pages across Indeed’s regional subdomains.
-- **Access to the configured server origin** lets the extension read and update your tracker. Optional HTTP(S) host patterns let you grant access to a server selected in Settings; they do not grant access to all hosts at installation. Connection testing sends only a health request to that address.
+- **Access to the configured server origin** lets the extension read and update your tracker. Optional HTTP(S) host patterns let you grant access to a server selected in Settings; they do not grant access to all hosts at installation. Connection testing sends only a health request to that address. In the experimental Firefox build, the browser grants permission across ports on the selected host. The extension uses the configured port for requests.
 - **Storage** keeps device preferences such as the server-address override, theme, and form-fill summary expansion.
 - **Active tab** lets the popup derive a suggested company search from the page you opened it on.
 - **Scripting** and **web navigation** restore the controls after supported sites replace a page during in-app navigation.

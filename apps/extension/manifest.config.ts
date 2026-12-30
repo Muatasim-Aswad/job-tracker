@@ -2,9 +2,13 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineManifest } from "@crxjs/vite-plugin";
 
+import { permissionOrigin } from "./src/serverPermission";
+
+export const firefox = process.env.EXTENSION_BROWSER === "firefox";
+
 // The worker needs API host permission because content scripts proxy requests to it.
 const SERVER_URL = process.env.VITE_SERVER_URL ?? "http://localhost:3456";
-const API_ORIGIN = `${SERVER_URL}/api/*`;
+const API_ORIGIN = `${permissionOrigin(SERVER_URL, firefox)}/api/*`;
 
 // Local adapter hosts are optional and gitignored.
 const resolve = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -30,7 +34,9 @@ export default defineManifest({
     128: "icons/icon128.png",
   },
   // Pinned public key → stable extension id across reloads (dev + unpacked installs).
-  key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1Zt3fnQzOGTIsooPzMqofGIEWiq5l5XuAh1huw27MMmm/pyix4iZQV9KdQ9MlhNOwb5pxMpmT7fGmkAoZpKJBpc0ORdxoEL/TUEoH7zSCRoPLoaSdvBjMwxbrH0CMAcg8fGKQUryMKCupj0FB4ojW7wx2YXsGEqLU2R/uKZt+gOvl9umzPEbttDGJbKHlmrQvU8fSSv6355oV6mzjobJTFdHvFlLe0ewDWO9RuiZdKlLmbzQG9fnusuzmLTZBB11HRh+LeSZEvfBxgfob+ZgeDa+BM9gJ6yrppmT5YleZXBRMJWD9K9Mo8WY5EWNljBMVLo2/MTD0e6W24UaziDVrQIDAQAB", // gitleaks:allow (public key, not a secret)
+  key: firefox
+    ? undefined
+    : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1Zt3fnQzOGTIsooPzMqofGIEWiq5l5XuAh1huw27MMmm/pyix4iZQV9KdQ9MlhNOwb5pxMpmT7fGmkAoZpKJBpc0ORdxoEL/TUEoH7zSCRoPLoaSdvBjMwxbrH0CMAcg8fGKQUryMKCupj0FB4ojW7wx2YXsGEqLU2R/uKZt+gOvl9umzPEbttDGJbKHlmrQvU8fSSv6355oV6mzjobJTFdHvFlLe0ewDWO9RuiZdKlLmbzQG9fnusuzmLTZBB11HRh+LeSZEvfBxgfob+ZgeDa+BM9gJ6yrppmT5YleZXBRMJWD9K9Mo8WY5EWNljBMVLo2/MTD0e6W24UaziDVrQIDAQAB", // gitleaks:allow (public key, not a secret)
   description: "Capture and triage job listings from the sites you browse — into your Job Tracker.",
   // Navigation permissions support SPA reinjection; alarms drive health checks.
   permissions: ["storage", "activeTab", "scripting", "webNavigation", "alarms"],
@@ -44,7 +50,9 @@ export default defineManifest({
       description: "Open Job Tracker",
     },
   },
-  background: { service_worker: "src/background.ts" },
+  background: firefox
+    ? { scripts: ["src/background.ts"], type: "module" }
+    : { service_worker: "src/background.ts" },
   content_scripts: [
     {
       matches: contentMatches,
