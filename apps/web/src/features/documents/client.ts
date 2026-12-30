@@ -1,7 +1,15 @@
 import { request } from "../../infra/http";
-import type { DocumentCreate, DocumentUpdate, JobDocument } from "@job-tracker/shared/api";
+import type {
+  FileUpload,
+  DocumentCreate,
+  DocumentUpdate,
+  JobDocument,
+} from "@job-tracker/shared/api";
 
 export const api = {
+  uploadFile: (jobId: string, body: FileUpload): Promise<JobDocument> =>
+    request(`/jobs/${jobId}/documents/files`, { method: "POST", body: JSON.stringify(body) }),
+
   addDocument: (jobId: string, body: DocumentCreate): Promise<JobDocument> =>
     request(`/jobs/${jobId}/documents`, { method: "POST", body: JSON.stringify(body) }),
 

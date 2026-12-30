@@ -1,9 +1,18 @@
+import base64
+import binascii
+
 from app.infra.database import Conn
 from app.modules.documents.models import Document
 from app.modules.documents.repository import DocumentRepository
-from app.modules.documents.schemas import DocumentCreate, DocumentOperation, DocumentUpdate
+from app.modules.documents.schemas import (
+    DocumentCreate,
+    DocumentOperation,
+    DocumentUpdate,
+    FileUpload,
+)
 from app.modules.jobs.repository import JobRepository
-from app.shared.errors import ConflictError, NotFoundError
+from app.shared.enums import DocumentType
+from app.shared.errors import ConflictError, NotFoundError, ValidationError
 from app.shared.hashing import stable_hash
 from app.shared.timeutil import utc_now
 
@@ -59,6 +68,25 @@ class DocumentService:
                 data.operation_key, document_id, job_id, request_hash, now
             )
         return document, True
+
+    def upload(self, job_id: str, file: FileUpload) -> Document:
+        if file.filename in {".", ".."}:
+            raise ValidationError("Invalid filename")
+        try:
+            data = base64.b64decode(file.data, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ValidationError("Invalid file encoding") from exc
+        if not data or len(data) > 5 * 1024 * 1024:
+            raise ValidationError("Choose a nonempty file up to 5 MiB")
+        document, _ = self.add(job_id, DocumentCreate(type=DocumentType.OTHER))
+        self.documents.attach(document.id, file.filename, data)
+        return document.model_copy(update={"filename": file.filename})
+
+    def download(self, document_id: int) -> tuple[str, bytes]:
+        attachment = self.documents.attachment(document_id)
+        if attachment is None:
+            raise NotFoundError("Attachment not found")
+        return attachment
 
     def operation(self, key: str) -> DocumentOperation:
         prior = self.documents.operation(key)

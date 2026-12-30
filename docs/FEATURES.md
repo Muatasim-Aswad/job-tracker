@@ -118,7 +118,7 @@ The job drawer’s Listings, Custom fields, Documents, and Timeline sections can
 
 The Jobs header funnel opens labelled filters for attention, starred jobs, Easy Apply, listing availability, hidden jobs, and blocked companies. The separate Listing group places “Listing:” beside a dropdown offering All, Unavailable, and Closed. Each narrowed choice shows jobs with at least one matching listing; another open listing does not exclude a match. The funnel takes the accent color when filters are active; the result count and clear-filters action stay beside search. The existing filter keyboard shortcuts remain available.
 
-Custom fields support reusable vocabulary suggestions. Structured material records track which CV, cover letter, or other material accompanied an application, including requested and provided states. Job Tracker records the material's role and status; it does not upload or store the file itself.
+Custom fields support reusable vocabulary suggestions. Structured material records track which CV, cover letter, or other material accompanied an application, including requested and provided states. To keep a copy of a posting or application, open Documents, choose one or more files and select **Upload selected files**. Each nonempty file up to 5 MiB becomes a separate document. Select the filename to download it, edit the document to change its type or notes, or delete the document to remove its file. Uploads are included in database backups and any configured sync.
 
 ### Record how a confirmed application happened
 

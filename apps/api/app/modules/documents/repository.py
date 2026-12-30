@@ -4,7 +4,10 @@ from typing import Any
 from app.infra.database import Conn, Row, execute, hydrate_json, query_all, query_one
 from app.modules.documents.models import Document
 
-_COLUMNS = "id, job_id, type, requested, provided, content, created_at, updated_at, meta"
+_COLUMNS = (
+    "id, job_id, type, requested, provided, content, created_at, updated_at, meta, "
+    "(SELECT filename FROM document_files WHERE document_id = documents.id) AS filename"
+)
 
 
 def _to_document(row: Row) -> Document:
@@ -78,6 +81,21 @@ class DocumentRepository:
         )
         assert row is not None
         return int(row["id"])
+
+    def attach(self, document_id: int, filename: str, data: bytes) -> None:
+        execute(
+            self.conn,
+            "INSERT INTO document_files (document_id, filename, data) VALUES (?, ?, ?)",
+            (document_id, filename, data),
+        )
+
+    def attachment(self, document_id: int) -> tuple[str, bytes] | None:
+        row = query_one(
+            self.conn,
+            "SELECT filename, data FROM document_files WHERE document_id = ?",
+            (document_id,),
+        )
+        return (row["filename"], row["data"]) if row else None
 
     def get(self, document_id: int) -> Document | None:
         rows = query_all(

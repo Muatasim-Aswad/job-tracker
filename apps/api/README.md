@@ -114,6 +114,10 @@ Event batches and corrections return `event_ids`: the exact inserted IDs in subm
 
 Documents accept and return a `meta` JSON object for document-specific context such as language, source, or an artifact reference. It defaults to `{}`. `PATCH /api/documents/{document_id}` replaces the entire object when supplied, clears it with `null` or `{}`, and preserves it when omitted. Metadata follows the document through relinks and merges and participates in keyed creation’s original request fingerprint. Existing documents read as `{}` after the additive migration. Values are retained private data alongside document content; workflow-wide analytics remain in the application-workflow resource.
 
+### Document files
+
+`POST /api/jobs/{job_id}/documents/files` accepts JSON with a plain `filename` and base64 `data` (1 byte to 5 MiB decoded). Each upload creates a new document of type `other`. Job detail returns the filename without the file bytes. `GET /api/documents/{document_id}/file` downloads the original bytes as an attachment. Files follow document ownership through merges and are removed when the document is deleted.
+
 ### Document creation retries
 
 `POST /api/jobs/{job_id}/documents` accepts an optional globally unique `creation_key` (1–200 characters, not whitespace-only). A new key returns `201`; an identical retry returns `200` with the same document ID and its current representation, even after edits or a merge. The key retains a hash of the original normalized creation payload; reuse with different fields or another canonical job returns `409 document_creation_key_conflict`. Omitting the key keeps ordinary independent creation. Keys and hashes are internal and removed when their document is deleted; retrying after deletion creates a new document. Document creation and key retention commit together.

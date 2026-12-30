@@ -1,8 +1,15 @@
+from urllib.parse import quote
+
 from fastapi import APIRouter, Query, Response
 
 from app.modules.documents.dependencies import ServiceDep
 from app.modules.documents.models import Document
-from app.modules.documents.schemas import DocumentCreate, DocumentOperation, DocumentUpdate
+from app.modules.documents.schemas import (
+    DocumentCreate,
+    DocumentOperation,
+    DocumentUpdate,
+    FileUpload,
+)
 
 router = APIRouter(tags=["documents"])
 
@@ -23,6 +30,27 @@ def create_document(
     response.status_code = 201 if created else 200
     response.headers["Content-Location"] = f"/api/jobs/{document.job_id}"
     return document
+
+
+@router.post("/jobs/{job_id}/documents/files", response_model=Document, status_code=201)
+def upload_document(*, job_id: str, body: FileUpload, service: ServiceDep) -> Document:
+    """Store one file as a new job document."""
+    return service.upload(job_id, body)
+
+
+@router.get("/documents/{document_id}/file", response_class=Response)
+def download_document(*, document_id: int, service: ServiceDep) -> Response:
+    """Download an attachment without rendering it in the dashboard origin."""
+    filename, data = service.download(document_id)
+    return Response(
+        data,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename, safe='')}",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.patch("/documents/{document_id}", response_model=Document)
